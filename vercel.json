@@ -4,5 +4,8 @@
   "buildCommand": "bash scripts/vercel_build.sh",
   "outputDirectory": "web/dist",
   "rewrites": [{ "source": "/api/(.*)", "destination": "/api/index" }],
+  "headers": [
+    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+  ],
   "functions": { "api/index.py": { "maxDuration": 30, "excludeFiles": "{web,engine,docs,tests,pipeline/raw,pipeline/cache,**/node_modules}/**" } }
 }

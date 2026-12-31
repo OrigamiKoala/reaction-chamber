@@ -8,7 +8,9 @@ export interface MenuItem {
   label: string;
   hint?: string;
   icon: Parameters<typeof icon>[0];
-  action: () => void;
+  action?: () => void;
+  /** a page of the site instead of an action; opens in a new tab, because leaving the bench would empty it */
+  href?: string;
 }
 
 export class TopBar {
@@ -26,7 +28,7 @@ export class TopBar {
   constructor(items: MenuItem[]) {
     this.el = h('header', { class: 'topbar' });
     const brand = h('div', { class: 'brand' });
-    brand.innerHTML = `<svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M9.5 3h5M10 3v6l-5.5 10a1 1 0 00.9 1.5h13.2a1 1 0 00.9-1.5L14 9V3"/><path d="M6.6 15.5h10.8" /><circle cx="11" cy="17.6" r=".7" fill="currentColor"/><circle cx="13.6" cy="16.9" r=".5" fill="currentColor"/></svg><span class="brand-name">Reaction Chamber</span>`;
+    brand.innerHTML = `<svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M9.5 3h5M10 3v6l-5.5 10a1 1 0 00.9 1.5h13.2a1 1 0 00.9-1.5L14 9V3"/><path d="M6.6 15.5h10.8" /><circle cx="11" cy="17.6" r=".7" fill="currentColor"/><circle cx="13.6" cy="16.9" r=".5" fill="currentColor"/></svg><h1 class="brand-name">Reaction Chamber</h1>`;
 
     const right = h('div', { class: 'topbar-right' });
     this.statusDot = h('span', { class: 'status-dot', role: 'img' });
@@ -38,13 +40,15 @@ export class TopBar {
     this.moreBtn = h('button', { class: 'icon-btn btn-bar-icon', type: 'button', 'aria-label': 'More', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-controls': 'more-menu', html: icon('more', 18) });
     this.menu = h('div', { class: 'menu', id: 'more-menu', role: 'menu', hidden: true, 'aria-label': 'More' });
     for (const it of items) {
-      const b = h('button', { class: 'menu-item', role: 'menuitem', type: 'button', tabindex: '-1' });
+      const b = it.href
+        ? h('a', { class: 'menu-item', role: 'menuitem', href: it.href, target: '_blank', tabindex: '-1' })
+        : h('button', { class: 'menu-item', role: 'menuitem', type: 'button', tabindex: '-1' });
       b.innerHTML = `${icon(it.icon, 16)}<span class="mi-label"></span>`;
       (b.querySelector('.mi-label') as HTMLElement).textContent = it.label;
       if (it.hint) b.append(h('span', { class: 'mi-hint', text: it.hint }));
       b.addEventListener('click', () => {
         this.closeMenu(false);
-        it.action();
+        it.action?.();
       });
       this.menu.append(b);
     }

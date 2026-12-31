@@ -48,7 +48,7 @@ def wasm_stale() -> bool:
 
 
 def web_stale() -> bool:
-    src = _newest([WEB / "src", WEB / "public", WEB / "index.html", WEB / "package.json", WEB / "vite.config.ts"])
+    src = _newest([WEB / "src", WEB / "public", WEB / "index.html", WEB / "about.html", WEB / "package.json", WEB / "vite.config.ts"])
     return _mtime(DIST_INDEX) < src
 
 

@@ -316,3 +316,8 @@ first, resolve before the site is announced).
   - Light theme styling: converted dark readouts (.readouts), spectral canvases (UV-Vis, NMR, MS, chromatograms), molecular stage (.mv-stage, MicroScene background to #f5f7f8), HUD readouts, and toasts to porcelain/white backgrounds with subtle hairlines, dark ink typography, and high contrast traces.
   - Unrounded corners: reset all --r-* tokens to 0px and set *, *::before, *::after { border-radius: 0 !important; } for crisp, unrounded, minimalist aesthetic.
   - Verified: npm --prefix web run build passed cleanly. Never tested in browser.
+
+- **Search indexing (2026-12-31)**: Googlebot has no WebGL and reads at most 2 MB per file (the WASM is 14 MB), so it never sees the bench; it used to index "Loading / Startup failed: Error creating WebGL context.". What it gets now is static HTML.
+  - `web/index.html` holds the h1 and an introduction (`#intro`); `main.ts` `hasWebGL2()` shows it instead of starting the app when there is no WebGL 2, `<noscript>` shows it without JavaScript. `web/about.html` (+ `src/about.css`) is the text page: experiments, instruments, controls, limits; linked from `#intro` and the top bar's More menu (new tab). Keep both true when features change.
+  - `web/vite.config.ts`: `SITE_URL` (environment variable, default the Vercel address) fills `%SITE_URL%` in the pages (canonical, Open Graph, JSON-LD) and generates `robots.txt` and `sitemap.xml`; a new page goes into `PAGES`. Icons and `og.jpg` (a real screenshot, 1200 x 630) are in `web/public/`. `vercel.json` caches the hashed `/assets/` for a year.
+  - Test: `node tests/seo.mjs` (needs `web/dist`). Checked in headless Chromium with and without WebGL, without JavaScript, and at phone size.

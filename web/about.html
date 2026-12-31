@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>About Reaction Chamber: Experiments, Instruments, Controls</title>
+    <meta name="description" content="What the Reaction Chamber virtual chemistry lab simulates, the experiments and instruments on its bench, the controls, and the limits of the model." />
+    <link rel="canonical" href="%SITE_URL%about.html" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Reaction Chamber" />
+    <meta property="og:title" content="About Reaction Chamber: Experiments, Instruments, Controls" />
+    <meta property="og:description" content="What the Reaction Chamber virtual chemistry lab simulates, the experiments and instruments on its bench, the controls, and the limits of the model." />
+    <meta property="og:url" content="%SITE_URL%about.html" />
+    <meta property="og:image" content="%SITE_URL%og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The 3D bench: a beaker on a hot plate with a pH probe and a thermometer, and reagent bottles on the shelf" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+      window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    </script>
+    <script defer src="/_vercel/insights/script.js"></script>
+    <link rel="stylesheet" href="/src/about.css" />
+  </head>
+  <body>
+    <header>
+      <a href="./">Reaction Chamber</a>
+    </header>
+    <main>
+      <h1>About Reaction Chamber</h1>
+      <p>Reaction Chamber is a virtual chemistry lab that runs in the browser. You work by hand on a 3D bench, and a chemistry engine computes the result from thermodynamic and kinetic data instead of playing back scripted outcomes. It is free and needs no account.</p>
+      <p><a class="open" href="./">Open the bench</a></p>
+      <img src="/og.jpg" width="1200" height="630" alt="The 3D bench: a beaker on a hot plate with a pH probe and a thermometer, reagent bottles on the shelf, and panels for reagents and vessel readings" />
+
+      <h2>What is simulated</h2>
+      <ul>
+        <li><strong>Equilibria.</strong> Acids and bases, precipitation from solubility products, complex formation and activity effects.</li>
+        <li><strong>Rates.</strong> Reactions, dissolution, crystal growth and settling take time, and depend on temperature and stirring.</li>
+        <li><strong>Redox and electrochemistry.</strong> Metal displacement, corrosion, electrolysis and galvanic cells.</li>
+        <li><strong>Heat and phases.</strong> Heats of reaction, boiling, freezing, evaporation and immiscible liquid layers.</li>
+        <li><strong>Organic reactions.</strong> Ester hydrolysis, substitution, elimination and other reaction families, found from molecular structure.</li>
+        <li><strong>Appearance.</strong> Solution, precipitate and flame colours come from optical data and models.</li>
+      </ul>
+
+      <h2>Experiments</h2>
+      <p>The Glassware panel sets out these arrangements in one step:</p>
+      <ul>
+        <li>Acid-base titration with a burette and indicators</li>
+        <li>Liquid-liquid separation in a separatory funnel</li>
+        <li>Gravity filtration and vacuum filtration with a Büchner funnel</li>
+        <li>Gas collection in a syringe, a tube or a gas jar</li>
+        <li>Electrolysis, copper electroplating and a Daniell cell</li>
+      </ul>
+      <p>You can also start from an empty bench with beakers, flasks, cylinders, pipettes, burettes, tubes and dishes.</p>
+
+      <h2>Instruments</h2>
+      <ul>
+        <li><strong>On the bench:</strong> thermometer, pH meter, balance, pressure gauge, hot plate with stirrer, burner with a flame-test loop, and a potentiostat.</li>
+        <li><strong>UV-Vis spectrophotometer:</strong> absorbance from 350 to 750 nm.</li>
+        <li><strong>400 MHz NMR:</strong> <sup>1</sup>H and <sup>13</sup>C spectra predicted from structure.</li>
+        <li><strong>GC/MS:</strong> chromatograms, and mass spectra by electron ionisation or electrospray.</li>
+        <li><strong>Molecules view:</strong> a ball-and-stick view of the species in a vessel and the reactions between them.</li>
+      </ul>
+
+      <h2>Reagents</h2>
+      <p>The shelf starts with common laboratory reagents. Search by name, formula or CAS number to import other compounds from PubChem, the NIST Chemistry WebBook and CAS Common Chemistry.</p>
+
+      <h2>Controls</h2>
+      <table>
+        <thead>
+          <tr><th scope="col">Input</th><th scope="col">Action</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Drag a bottle or vessel</td><td>Carry it; over another vessel, drag up to tilt and pour</td></tr>
+          <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows</td><td>Walk around the lab</td></tr>
+          <tr><td><kbd>Q</kbd> / <kbd>E</kbd></td><td>Lower or raise the camera</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>Pause or resume</td></tr>
+          <tr><td><kbd>F</kbd></td><td>Focus the selected vessel</td></tr>
+          <tr><td><kbd>B</kbd></td><td>Focus the burette</td></tr>
+          <tr><td><kbd>T</kbd></td><td>Tare the balance</td></tr>
+          <tr><td><kbd>/</kbd></td><td>Search reagents</td></tr>
+          <tr><td><kbd>I</kbd></td><td>Show details of the selected vessel</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Limits</h2>
+      <p>Results are model predictions. Where no measured value is available the engine uses an estimate, so rates, spectra and colours of less common compounds can be wrong. Do not use the simulator to plan real experiments or to judge whether a mixture is safe.</p>
+      <p>The bench needs a browser with JavaScript, WebAssembly and WebGL 2.</p>
+    </main>
+  </body>
+</html>
