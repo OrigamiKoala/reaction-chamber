@@ -74,6 +74,13 @@ function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
   });
 }
 
+/** The renderer needs WebGL 2. Browsers without it, and Googlebot, get the static introduction of index.html instead. */
+function hasWebGL2(): boolean {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return !!gl;
+}
+
 async function initApp() {
   const app = document.getElementById('app') as HTMLElement;
   const benchContainer = document.getElementById('bench-container') as HTMLElement;
@@ -101,6 +108,7 @@ async function initApp() {
     { label: 'Import compound', icon: 'cloud', action: () => { reagentPanel.showTab('reagents'); reagentPanel.focusSearch(); } },
     { label: 'Custom reaction…', icon: 'plus', action: () => customModal.show() },
     { label: 'Self-test', icon: 'test', action: () => runSelfTest(simWorker, sim) },
+    { label: 'About', icon: 'info', href: 'about.html' },
   ]);
   topBar.onToggleDetails = () => advanced.toggle();
   advanced.onVisibilityChange = (open) => topBar.setDetailsOpen(open);
@@ -812,6 +820,12 @@ async function initApp() {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+  if (!hasWebGL2()) {
+    simWorker.terminate();
+    document.getElementById('loading-status')?.remove();
+    document.getElementById('intro')?.removeAttribute('hidden');
+    return;
+  }
   initApp().catch((err) => {
     console.error('[Main] startup failed', err);
     const d = document.getElementById('loading-detail');
