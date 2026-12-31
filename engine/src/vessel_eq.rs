@@ -650,7 +650,7 @@ impl Vessel {
         // hundreds of such minerals, and carrying them through every evaluation made the step several times slower).
         if !pending.is_empty() {
             let mut upper: HashMap<String, f64> = HashMap::new();
-            let mut bound = |sys: &EqSystem, species: &str, upper: &mut HashMap<String, f64>, this: &Self| -> f64 {
+            let bound = |sys: &EqSystem, species: &str, upper: &mut HashMap<String, f64>, this: &Self| -> f64 {
                 if let Some(&u) = upper.get(species) {
                     return u;
                 }
