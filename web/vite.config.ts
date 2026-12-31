@@ -2,16 +2,12 @@ import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
 /**
- * Public address of the site: canonical links, social tags, structured data, robots.txt and the sitemap use it. Search
- * engines reject a sitemap that lists another host than the one it is served from, so on Vercel this follows the
- * project's production domain (its shortest custom domain, else the vercel.app one; also set on preview builds). Set
- * SITE_URL in the build environment to choose another one, e.g. when the shortest domain only redirects.
+ * Public address of the site: canonical links, social tags, structured data, robots.txt and the sitemap use it. It must
+ * be the domain registered in Search Console: a sitemap that lists another host than its own is rejected. Set SITE_URL
+ * in the build environment to override it. Copies served elsewhere (the vercel.app address, GitHub Pages, previews)
+ * keep pointing search engines here.
  */
-const vercelDomain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-const SITE_URL = (
-  process.env.SITE_URL ||
-  (vercelDomain ? `https://${vercelDomain}` : 'https://reaction-chamber-theta.vercel.app')
-).replace(/\/*$/, '/');
+const SITE_URL = (process.env.SITE_URL || 'https://lab.trscienceclub.org').replace(/\/*$/, '/');
 
 /** Indexable pages: every one is a build input and a sitemap entry ('' = the bench itself, index.html). */
 const PAGES = ['', 'about.html'];
