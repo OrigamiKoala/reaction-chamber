@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { sharpPrint } from '../render/print_texture';
+import { wholeGlass } from '../render/glass_material';
 import { NmrSpectrumData } from '../types/sim';
 import { frontPlate, roundedBox } from './lcd';
 import { Control3D, PushButton, ScreenPanel, Selector, canvasTexture, place, textLegend } from '../bench/controls3d';
@@ -329,7 +330,7 @@ export class NmrMachine {
     rack.position.set(-15, 38, -8);
     rack.castShadow = true;
     this.group.add(rack);
-    const glass = new THREE.MeshPhysicalMaterial({ color: 0xf4f9fb, transparent: true, opacity: 0.45, roughness: 0.05 });
+    const glass = wholeGlass();
     for (let i = 0; i < 6; i++) {
       const t = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 17.8, 12), glass);
       t.position.set(-20.5 + i * 2.2, 38 + 2.4 + 8.9 - 0.4, -8);
@@ -516,7 +517,7 @@ export class NmrMachine {
       }
     }
     // ---------------------------------------------------------------- sample tube + spinner (rides the air cushion)
-    const tubeGlass = new THREE.MeshPhysicalMaterial({ color: 0xf4f9fb, transparent: true, opacity: 0.45, roughness: 0.05 });
+    const tubeGlass = wholeGlass();
     const tubeBody = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 18, 14), tubeGlass);
     tubeBody.position.y = 9;
     this.tubeLiquidMat = new THREE.MeshStandardMaterial({ color: 0x9cc8e6, transparent: true, opacity: 0.8, roughness: 0.2 });

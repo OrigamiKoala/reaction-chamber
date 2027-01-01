@@ -90,7 +90,7 @@ export class PressureGauge {
     this.dial.add(hub);
     const cover = new THREE.Mesh(
       new THREE.CircleGeometry(2.75, 40),
-      new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, roughness: 0.02, envMapIntensity: 2, depthWrite: false })
+      new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, roughness: 0.02, depthWrite: false })
     );
     cover.position.z = 0.8;
     this.dial.add(cover);

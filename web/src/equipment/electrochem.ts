@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wholeGlass } from '../render/glass_material';
 import { ElectroReadout, ElectrolysisSpec } from '../types/sim';
 import { LcdDisplay, frontPlate, roundedBox, setWorldPose } from './lcd';
 import { Control3D, Knob, PushButton, Rocker, Selector, place } from '../bench/controls3d';
@@ -255,7 +256,7 @@ export class ElectrochemStation {
     this.cathodeRod.castShadow = true;
 
     // Cross-bar acrylic clamp holding the electrodes
-    const clampMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, roughness: 0.1, transmission: 0.8 });
+    const clampMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, roughness: 0.1 });
     const clampBar = new THREE.Mesh(roundedBox(5.0, 0.8, 1.2, 0.2), clampMat);
     clampBar.position.set(0, 4.0, 0);
 
@@ -287,15 +288,7 @@ export class ElectrochemStation {
     this.group.add(this.electrodesGroup);
 
     // ---------------------------------------------------------------- Salt Bridge (U-Tube)
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe8f4fa,
-      transmission: 0.9,
-      opacity: 0.8,
-      transparent: true,
-      roughness: 0.1,
-      ior: 1.48,
-    });
-    this.saltBridgeMesh = new THREE.Mesh(new THREE.BufferGeometry(), glassMat);
+    this.saltBridgeMesh = new THREE.Mesh(new THREE.BufferGeometry(), wholeGlass());
     this.saltBridgeGroup.add(this.saltBridgeMesh);
     this.saltBridgeGroup.visible = false;
     this.group.add(this.saltBridgeGroup);

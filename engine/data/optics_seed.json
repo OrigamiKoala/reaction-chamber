@@ -49,7 +49,17 @@
     "unit": "eV",
     "value": 1.8
    },
-   "source": "optical band gap, recalled from Strehlow & Cook, J. Phys. Chem. Ref. Data 2, 163 (1973) / Madelung, Semiconductors Data Handbook (2004); replaced by the Materials Project slice (A7) when the pipeline ships it",
+   "colour": {
+    "confidence": 0.7,
+    "phrase": "brick-red powder",
+    "rgb_linear": [
+     0.332,
+     0.042,
+     0.016
+    ],
+    "subject": "solid"
+   },
+   "source": "colour of the mineral row in pipeline/data/solubility_products.csv (#9c3a22), recalled",
    "tier": "estimated"
   },
   "Ag2O(s)": {
@@ -558,7 +568,17 @@
     "unit": "eV",
     "value": 2.1
    },
-   "source": "optical band gap, recalled from Strehlow & Cook, J. Phys. Chem. Ref. Data 2, 163 (1973) / Madelung, Semiconductors Data Handbook (2004); replaced by the Materials Project slice (A7) when the pipeline ships it",
+   "colour": {
+    "confidence": 0.7,
+    "phrase": "rust-brown gel",
+    "rgb_linear": [
+     0.274,
+     0.098,
+     0.031
+    ],
+    "subject": "solid"
+   },
+   "source": "Munsell colour of the mineral (ferrihydrite 5YR 4/6, hematite 2.5YR 3/6) as sRGB, recalled from Schwertmann & Cornell, Iron Oxides in the Laboratory (2000)",
    "tier": "estimated"
   },
   "Fe(SCN)+2": {
@@ -610,7 +630,17 @@
     "unit": "eV",
     "value": 2.1
    },
-   "source": "optical band gap, recalled from Strehlow & Cook, J. Phys. Chem. Ref. Data 2, 163 (1973) / Madelung, Semiconductors Data Handbook (2004); replaced by the Materials Project slice (A7) when the pipeline ships it",
+   "colour": {
+    "confidence": 0.7,
+    "phrase": "red-brown powder",
+    "rgb_linear": [
+     0.175,
+     0.04,
+     0.023
+    ],
+    "subject": "solid"
+   },
+   "source": "Munsell colour of the mineral (ferrihydrite 5YR 4/6, hematite 2.5YR 3/6) as sRGB, recalled from Schwertmann & Cornell, Iron Oxides in the Laboratory (2000)",
    "tier": "estimated"
   },
   "FeS(s)": {

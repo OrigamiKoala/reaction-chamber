@@ -107,7 +107,8 @@ export function makeFlameMaterial(seed = 0): THREE.ShaderMaterial {
         outer = mix( outer, uEmit * 1.2, uEmitAmt );
         float a = body * mix( 0.35, 1.0, uLum ) + body * uEmitAmt * 0.5;
         vec3 col = outer * a + blue * inner * 1.3 * ( 1.0 - uLum * 0.6 );
-        gl_FragColor = vec4( col * uIntensity, 1.0 );
+        // radiance: glowing soot is far brighter than the room, the premixed blue is not
+        gl_FragColor = vec4( col * uIntensity * mix( 1.7, 5.0, max( uLum, uEmitAmt * 0.6 ) ), 1.0 );
         #include <colorspace_fragment>
       }`,
     transparent: true,
@@ -187,9 +188,17 @@ export class FlameCluster {
     }
   }
 
-  /** Current flicker-modulated brightness (for driving a light). */
-  public brightness(time: number): number {
-    return this.intensity * (0.8 + 0.2 * Math.sin(time * 31.0) * Math.sin(time * 11.7));
+  /** The light the flame throws on its surroundings: strength (flickering) and, in `colour`, its hue. A sooty flame lights the
+   *  bench with the orange of the soot, a premixed one hardly at all and in blue. */
+  public brightness(time: number, colour?: THREE.Color): number {
+    const u = this.mats[0].uniforms;
+    const em = u.uEmitAmt.value as number;
+    const lum = u.uLum.value as number;
+    if (colour) {
+      colour.copy(u.uBase.value).lerp(u.uSootOuter.value, Math.min(1, lum * 3)).lerp(u.uEmit.value, em);
+      colour.multiplyScalar(1 / Math.max(colour.r, colour.g, colour.b, 1e-3));
+    }
+    return this.intensity * (0.8 + 0.2 * Math.sin(time * 31.0) * Math.sin(time * 11.7)) * (0.02 + 0.98 * Math.max(lum * lum, em * 0.6));
   }
 
   public dispose() {

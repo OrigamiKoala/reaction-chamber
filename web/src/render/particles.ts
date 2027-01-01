@@ -200,11 +200,27 @@ export class SpriteParticles {
 // ------------------------------------------------------------------ bubbles
 let bubbleGeo: THREE.BufferGeometry | null = null;
 function sharedBubbleGeo(): THREE.BufferGeometry {
-  if (!bubbleGeo) bubbleGeo = new THREE.IcosahedronGeometry(1, 2);
+  if (!bubbleGeo) bubbleGeo = new THREE.IcosahedronGeometry(1, 3);
   return bubbleGeo;
 }
 
-/** Fresnel bubble material (bright rim, clear centre, specular glint). `uTint` lets bubbles pick up liquid colour. */
+/**
+ * The light of the room for materials without an environment map: dark worktop below, bright ceiling above, one panel.
+ * Radiance in the units of the reflection panoramas.
+ */
+export const ROOM_LIGHT_GLSL = `
+vec3 labRoomLight( vec3 d ) {
+  float up = smoothstep( -0.35, 0.55, d.y );
+  vec3 c = mix( vec3( 0.16, 0.15, 0.14 ), vec3( 1.35, 1.34, 1.28 ), up ) + vec3( 0.5, 0.62, 0.72 ) * smoothstep( 0.45, 0.95, -d.x ) * up;
+  return c + vec3( 7.0, 6.9, 6.5 ) * smoothstep( 0.9, 0.97, dot( d, vec3( -0.27, 0.835, 0.48 ) ) );
+}
+`;
+
+/**
+ * Gas bubbles in a liquid. Beyond ~49 degrees of incidence light cannot enter the gas: the outer quarter of the disc is a perfect
+ * mirror of the room (bright above, dark below), the middle lets the background through with a faint reflection.
+ * `uTint` = the colour the light picks up in the liquid, `uOpacity` fades foam.
+ */
 export function makeBubbleMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { uTint: { value: new THREE.Color(1, 1, 1) }, uOpacity: { value: 1 } },
@@ -218,26 +234,30 @@ export function makeBubbleMaterial(): THREE.ShaderMaterial {
           p = instanceMatrix * p;
           n = mat3( instanceMatrix ) * n;
         #endif
-        vec4 mv = modelViewMatrix * p;
-        vN = normalize( normalMatrix * n );
-        vV = -mv.xyz;
-        gl_Position = projectionMatrix * mv;
+        vec4 w = modelMatrix * p;
+        vN = normalize( mat3( modelMatrix ) * n );
+        vV = cameraPosition - w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uTint;
       uniform float uOpacity;
       varying vec3 vN;
       varying vec3 vV;
+      ${ROOM_LIGHT_GLSL}
       void main() {
         vec3 n = normalize( vN );
         vec3 v = normalize( vV );
-        float nv = abs( dot( n, v ) );
-        float rim = pow( 1.0 - nv, 2.2 );
-        vec3 l = normalize( vec3( 0.35, 0.85, 0.4 ) );
-        float spec = pow( max( dot( reflect( -v, n ), l ), 0.0 ), 60.0 );
-        float a = clamp( 0.04 + rim * 0.85 + spec * 0.9, 0.0, 1.0 ) * uOpacity;
-        vec3 c = mix( uTint * 0.9, vec3( 1.0 ), 0.55 + spec * 0.45 );
-        gl_FragColor = vec4( c, a );
+        float nv = clamp( dot( n, v ), 0.0, 1.0 );
+        float s = sqrt( 1.0 - nv * nv );
+        float mirror = smoothstep( 0.66, 0.78, s );
+        float f = 0.02 + 0.3 * smoothstep( 0.45, 0.75, s );
+        float k = mix( f, 0.92, mirror );
+        vec3 c = labRoomLight( reflect( -v, n ) ) * uTint;
+        // light focused through the far side of the bubble: the small bright spot opposite the lamp
+        float spot = smoothstep( 0.955, 0.985, dot( n, normalize( vec3( 0.25, -0.62, 0.0 ) + 0.75 * v ) ) ) * 0.5;
+        float a = clamp( k + spot, 0.0, 1.0 ) * uOpacity;
+        gl_FragColor = vec4( ( c * k + vec3( 1.6 ) * uTint * spot ) / max( k + spot, 1e-3 ), a );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

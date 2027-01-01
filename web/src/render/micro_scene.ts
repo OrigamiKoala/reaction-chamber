@@ -10,11 +10,57 @@ import type { Body, MicroMotion } from './micro_motion';
 import type { DrawableEvent } from './micro_morph';
 import type { Slab } from './micro_slab';
 import { BOND_RADIUS } from './micro_shape';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RenderPipeline } from './pipeline';
+import './shading';
 
 export type StyleMode = 'ball-stick' | 'space-filling';
 export type WaterMode = 'faint' | 'solid' | 'hidden';
 
-const FAINT_OPACITY = 0.2;
+const FAINT_OPACITY = 0.1;
+/** Radiance of the seamless studio backdrop at eye level; distant molecules fade into it. */
+const BACKDROP = new THREE.Color(2.5, 2.7, 2.85);
+
+/** Backdrop paper: brighter above, falling off below. */
+function backdrop(): THREE.Mesh {
+  const m = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 32, 16),
+    new THREE.ShaderMaterial({
+      uniforms: { uC: { value: BACKDROP } },
+      vertexShader: `varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * vec4( mat3( viewMatrix ) * position * 10.0, 1.0 ); gl_Position = p.xyww; }`,
+      fragmentShader: `uniform vec3 uC; varying vec3 vD; void main() { float y = normalize( vD ).y; gl_FragColor = vec4( uC * mix( 0.42, 1.9, smoothstep( -0.75, 0.6, y ) ), 1.0 ); }`,
+      side: THREE.BackSide,
+      depthWrite: false,
+    }),
+  );
+  m.frustumCulled = false;
+  m.renderOrder = -10;
+  return m;
+}
+
+const atomGeo = () => new THREE.SphereGeometry(1, 28, 18);
+const bondGeo = () => new THREE.CylinderGeometry(1, 1, 1, 14, 1, true);
+
+/**
+ * The lacquered balls and sticks of a model kit. A faint copy (the solvent) is a clear bead: almost invisible face on, its
+ * outline and the reflections of the studio stay.
+ */
+function modelMaterial(): THREE.MeshPhysicalMaterial {
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.48, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12 });
+  m.defines = { ...m.defines, LAB_NO_BOX: '', LAB_KEY_SPEC: '0.5' };
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `if ( opacity < 1.0 ) {
+        float nv = clamp( dot( normalize( normal ), normalize( vViewPosition ) ), 0.0, 1.0 );
+        float l = dot( reflectedLight.directSpecular + reflectedLight.indirectSpecular, vec3( 0.333 ) );
+        diffuseColor.a = clamp( opacity + 0.5 * pow( 1.0 - nv, 2.0 ) + 0.12 * l, 0.0, 0.8 );
+      }
+      #include <opaque_fragment>`,
+    );
+  };
+  return m;
+}
 const V3 = new THREE.Vector3();
 const V3b = new THREE.Vector3();
 const Q = new THREE.Quaternion();
@@ -34,12 +80,11 @@ class InstancedMolecules {
   private signature = 0;
   public atomCount = 0;
   public bondCount = 0;
-  private readonly sphere = new THREE.SphereGeometry(1, 16, 12);
-  private readonly cyl = new THREE.CylinderGeometry(1, 1, 1, 10, 1, false);
-  public readonly material: THREE.MeshStandardMaterial;
+  private readonly sphere = atomGeo();
+  private readonly cyl = bondGeo();
+  public readonly material = modelMaterial();
 
   constructor(opacity: number) {
-    this.material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.0 });
     this.setOpacity(opacity);
     this.atoms = this.makeMesh(this.sphere, 512);
     this.bonds = this.makeMesh(this.cyl, 1024);
@@ -53,6 +98,7 @@ class InstancedMolecules {
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.frustumCulled = false;
     m.count = 0;
+    m.castShadow = m.receiveShadow = this.material.opacity >= 1;
     // colours exist from the start so a layout change only rewrites them
     m.setColorAt(0, COL.set(0xffffff));
     return m;
@@ -63,6 +109,7 @@ class InstancedMolecules {
     this.material.opacity = o;
     this.material.depthWrite = o >= 1;
     this.material.needsUpdate = true;
+    for (const m of [this.atoms, this.bonds]) if (m) m.castShadow = m.receiveShadow = o >= 1;
   }
 
   private grow(kind: 'atoms' | 'bonds', need: number) {
@@ -159,11 +206,11 @@ class EventLayer {
   public bondCount = 0;
   private atomCap = 256;
   private bondCap = 512;
-  private readonly sphere = new THREE.SphereGeometry(1, 16, 12);
-  private readonly cyl = new THREE.CylinderGeometry(1, 1, 1, 10, 1, false);
-  private readonly material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.0 });
-  private static readonly GLOW = new THREE.Color(1.0, 0.92, 0.55);
-  private static readonly WHITE = new THREE.Color(1, 1, 1);
+  private readonly sphere = atomGeo();
+  private readonly cyl = bondGeo();
+  private readonly material = modelMaterial();
+  private static readonly GLOW = new THREE.Color(3.2, 2.5, 1.1);
+  private static readonly WHITE = new THREE.Color(12, 12, 12);
   private electrons: Array<{ pos: THREE.Vector3; strength: number }> = [];
 
   constructor() {
@@ -177,6 +224,7 @@ class EventLayer {
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.frustumCulled = false;
     m.count = 0;
+    m.castShadow = m.receiveShadow = true;
     m.setColorAt(0, COL.set(0xffffff));
     return m;
   }
@@ -223,7 +271,7 @@ class EventLayer {
         S.set(0.34, 0.34, 0.34);
         M.compose(el.pos, Q.identity(), S);
         this.atoms.setMatrixAt(ia, M);
-        this.atoms.setColorAt(ia, COL.setRGB(0.45, 0.8, 1.0).lerp(EventLayer.WHITE, 0.6 * el.strength));
+        this.atoms.setColorAt(ia, COL.setRGB(2.5, 6, 10).lerp(EventLayer.WHITE, 0.6 * el.strength));
         ia++;
       }
       if (style !== 'ball-stick') continue;
@@ -304,7 +352,8 @@ class ChargeLabels {
   private meshFor(text: string): THREE.InstancedMesh {
     let m = this.meshes.get(text);
     if (m) return m;
-    const mat = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false });
+    mat.color.setScalar(3.2);
     if (typeof document !== 'undefined') {
       const c = document.createElement('canvas');
       c.width = 64;
@@ -394,7 +443,7 @@ export class MicroScene {
   private readonly slabLayer = new InstancedMolecules(1);
   private readonly bedrock = new THREE.Mesh(
     new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshStandardMaterial({ color: 0x4a5560, roughness: 0.85, metalness: 0.1, transparent: true, opacity: 0.55 }),
+    new THREE.MeshStandardMaterial({ color: 0x7f878d, roughness: 0.7, metalness: 0, defines: { LAB_NO_BOX: '' } } as THREE.MeshStandardMaterialParameters),
   );
   private readonly labels = new ChargeLabels();
   /** Charge labels on the ions of the box (the atoms whose charge an event changes always get one). */
@@ -406,26 +455,41 @@ export class MicroScene {
   private follow: THREE.Vector3 | null = null;
   private pxW = 1;
   private pxH = 1;
-  private readonly frame = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x4a5d6e, transparent: true, opacity: 0.35 }));
+  private readonly frame = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x4a5d6e, transparent: true, opacity: 0.3 }));
   private readonly surface = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ color: 0x5ec4d6, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }),
+    new THREE.MeshPhysicalMaterial({ color: 0x9fc6d2, roughness: 0.04, metalness: 0, ior: 1.333, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, defines: { LAB_NO_BOX: '', PHYSICAL: '', STANDARD: '' } } as THREE.MeshPhysicalMaterialParameters),
   );
+  private readonly fog = new THREE.Fog(BACKDROP, 50, 400);
+  private readonly backdrop = backdrop();
+  /** The softbox of the studio. */
+  private readonly key = new THREE.DirectionalLight(0xfff4e6, 5.2);
   private renderer: THREE.WebGLRenderer | null = null;
+  private pipeline: RenderPipeline | null = null;
+  private env: THREE.WebGLRenderTarget | null = null;
   private controls: OrbitControls | null = null;
   private size = new THREE.Vector3(1, 1, 1);
 
   constructor(canvas: HTMLCanvasElement | null) {
-    this.scene.background = new THREE.Color(0xf5f7f8);
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xcfd6dc, 1.2);
-    const key = new THREE.DirectionalLight(0xffffff, 2.1);
-    key.position.set(1.2, 2, 1.4);
-    this.scene.add(hemi, key, this.waters.group, this.solutes.group, this.slabLayer.group, this.bedrock, this.events.group, this.labels.group, this.frame, this.surface);
+    this.scene.fog = this.fog;
+    const key = this.key;
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.radius = 0.16;
+    this.bedrock.receiveShadow = true;
+    this.scene.add(this.backdrop, key, key.target, this.waters.group, this.solutes.group, this.slabLayer.group, this.bedrock, this.events.group, this.labels.group, this.frame, this.surface);
     this.bedrock.visible = false;
     this.surface.rotation.x = Math.PI / 2;
     if (canvas) {
-      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
-      this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false });
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFShadowMap;
+      this.pipeline = new RenderPipeline(this.renderer, () => {}, { exposure: 0.8, aoRadius: 3.2, follow: true });
+      const pm = new THREE.PMREMGenerator(this.renderer);
+      this.env = pm.fromScene(new RoomEnvironment(), 0.03);
+      pm.dispose();
+      this.scene.environment = this.env.texture;
+      this.scene.environmentIntensity = 0.5;
       this.controls = new OrbitControls(this.camera, canvas);
       this.controls.enableDamping = true;
       this.controls.enablePan = false;
@@ -464,14 +528,26 @@ export class MicroScene {
     // the camera looks at the middle of box and slab together
     const cy = -this.below / 2;
     this.rest.set(0, cy, 0);
-    const d = (Math.max(size.x, size.y + this.below, size.z) * 2.3);
+    const d = (Math.max(size.x, size.y + this.below, size.z) * 1.85);
     this.camera.position.set(d * 0.35, cy + d * 0.28, d * 0.92);
+    // the light has to cover box and slab wherever they turn in its view
+    const half = Math.hypot(size.x, size.y + this.below, size.z) * 0.5 * 1.3;
+    this.key.target.position.set(0, cy, 0);
+    this.key.position.set(0.5, 1, 0.55).normalize().multiplyScalar(half * 2).add(this.key.target.position);
+    const sc = this.key.shadow.camera;
+    sc.left = sc.bottom = -half;
+    sc.right = sc.top = half;
+    sc.near = half * 0.5;
+    sc.far = half * 3.5;
+    sc.updateProjectionMatrix();
+    this.fog.near = d * 0.7;
+    this.fog.far = d * 2.3;
     this.camera.near = d / 100;
     this.camera.far = d * 10;
     this.camera.updateProjectionMatrix();
     if (this.controls) {
       this.controls.target.set(0, cy, 0);
-      this.controls.minDistance = d * 0.35;
+      this.controls.minDistance = d * 0.25;
       this.controls.maxDistance = d * 1.8;
       this.controls.update();
     } else {
@@ -491,7 +567,7 @@ export class MicroScene {
     this.pxH = h;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer?.setSize(w, h, false);
+    this.pipeline?.setSize(w, h);
   }
 
   /** Writes the bodies' poses into the instance buffers. */
@@ -551,7 +627,7 @@ export class MicroScene {
       this.controls.target.lerp(this.follow ?? this.rest, this.follow ? 0.07 : 0.05);
     }
     this.controls?.update();
-    this.renderer.render(this.scene, this.camera);
+    this.pipeline?.render(this.scene, this.camera, performance.now() / 1000);
   }
 
   public stats(): MicroSceneStats {
@@ -577,10 +653,15 @@ export class MicroScene {
     this.slabLayer.dispose();
     this.bedrock.geometry.dispose();
     (this.bedrock.material as THREE.Material).dispose();
+    this.backdrop.geometry.dispose();
+    (this.backdrop.material as THREE.Material).dispose();
     this.frame.geometry.dispose();
     (this.frame.material as THREE.Material).dispose();
     this.surface.geometry.dispose();
     (this.surface.material as THREE.Material).dispose();
+    this.pipeline?.dispose();
+    this.pipeline = null;
+    this.env?.dispose();
     this.renderer?.dispose();
     this.renderer = null;
   }

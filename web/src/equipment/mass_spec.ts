@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wholeGlass } from '../render/glass_material';
 import { MsSpectrumData } from '../types/sim';
 import { frontPlate, roundedBox } from './lcd';
 import { Control3D, PushButton, ScreenPanel, Selector, place, textLegend } from '../bench/controls3d';
@@ -291,7 +292,7 @@ export class MassSpectrometer {
     const carBody = new THREE.Mesh(roundedBox(3.2, 3.0, 3.6, 0.5), new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.45 }));
     carBody.position.y = -2.4;
     this.carriage.add(carBody);
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 3.4, 12), new THREE.MeshPhysicalMaterial({ color: 0xe8f1f5, transparent: true, opacity: 0.55, roughness: 0.05 }));
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 3.4, 12), wholeGlass());
     barrel.position.y = -3.0;
     const plunger = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.6, 8), silverMat);
     plunger.position.y = -0.6;
@@ -312,7 +313,7 @@ export class MassSpectrometer {
       ring.position.set(x, GC_H + 1.23, AS_Z);
       this.group.add(ring);
     });
-    const clearGlass = new THREE.MeshPhysicalMaterial({ color: 0xe9f2f7, transparent: true, opacity: 0.4, roughness: 0.05 });
+    const clearGlass = wholeGlass();
     VIAL_X.forEach((x, i) => {
       if (i === LOADED_SLOT) return;
       const v = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 3.2, 14), clearGlass);

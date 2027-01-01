@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { sharpPrint } from '../render/print_texture';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * Small canvas LCD (reflective segment style). Redraws only when the text changes.
@@ -82,19 +83,18 @@ function shade(hex: string, amt: number): string {
 /** Rounded box helper used by several instrument bodies. */
 export function roundedBox(w: number, h: number, d: number, r: number): THREE.BufferGeometry {
   const s = new THREE.Shape();
-  const x = -w / 2;
-  const y = -d / 2;
-  s.moveTo(x + r, y);
-  s.lineTo(x + w - r, y);
-  s.quadraticCurveTo(x + w, y, x + w, y + r);
-  s.lineTo(x + w, y + d - r);
-  s.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
-  s.lineTo(x + r, y + d);
-  s.quadraticCurveTo(x, y + d, x, y + d - r);
-  s.lineTo(x, y + r);
-  s.quadraticCurveTo(x, y, x + r, y);
+  const x = w / 2 - r;
+  const y = d / 2 - r;
+  s.moveTo(-x, -y - r);
+  s.absarc(x, -y, r, -Math.PI / 2, 0, false);
+  s.absarc(x, y, r, 0, Math.PI / 2, false);
+  s.absarc(-x, y, r, Math.PI / 2, Math.PI, false);
+  s.absarc(-x, -y, r, Math.PI, Math.PI * 1.5, false);
   const bevel = Math.min(r * 0.5, h * 0.2);
-  const g = new THREE.ExtrudeGeometry(s, { depth: h - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 6 });
+  const raw = new THREE.ExtrudeGeometry(s, { depth: h - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 5, curveSegments: 10 });
+  // moulded edges: one smooth surface, split only where it turns by more than the facets of the rounding do
+  const g = toCreasedNormals(raw, 0.6);
+  raw.dispose();
   g.rotateX(-Math.PI / 2);
   g.translate(0, bevel, 0);
   return g;

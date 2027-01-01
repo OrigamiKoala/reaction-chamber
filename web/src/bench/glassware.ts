@@ -121,11 +121,11 @@ let blobMat: THREE.MeshBasicMaterial | null = null;
 let planeGeo: THREE.PlaneGeometry | null = null;
 let bandGeo: THREE.CylinderGeometry | null = null;
 let proxyMat: THREE.MeshBasicMaterial | null = null;
-const decalMat = new Map<string, THREE.MeshBasicMaterial>();
+const decalMat = new Map<string, THREE.MeshStandardMaterial>();
 
-/** Horizontal direction the key light's shadows fall (the key sits at (-55, 170, 95), `lab_room.ts`). */
-const KEY_DIR_X = 55 / Math.hypot(55, 95);
-const KEY_DIR_Z = -95 / Math.hypot(55, 95);
+/** Horizontal direction the key light's shadows fall (`KEY_DIR` in `lab_room.ts`). */
+const KEY_DIR_X = 55 / Math.hypot(55, 101);
+const KEY_DIR_Z = -101 / Math.hypot(55, 101);
 
 function unitPlane(): THREE.PlaneGeometry {
   if (!planeGeo) {
@@ -240,8 +240,9 @@ function decalsFor(p: VesselProfile): DecalSet {
 function getDecalMaterial(key: string, tex: THREE.Texture) {
   let m = decalMat.get(key);
   if (!m) {
-    m = sharpPrint(new THREE.MeshBasicMaterial({
+    m = sharpPrint(new THREE.MeshStandardMaterial({
       map: tex,
+      roughness: 0.45,
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
@@ -269,7 +270,7 @@ function sharedBlobMat() {
       map: blobShadowTexture(),
       color: 0x000000,
       transparent: true,
-      opacity: 0.5,
+      opacity: 0.3,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -4,
@@ -498,7 +499,7 @@ export function createGlassware(state: VesselState): VesselBundle {
       if (snap.ph !== null && snap.ph !== undefined) state.ph = snap.ph;
       // The liquid body must render even if a secondary effect (bubbles, foam, bed...) throws, and vice versa.
       try {
-        liquid.setLayers(snap.layers || [], snap.total_liquid_ml, opticsTables ?? defaultOptics);
+        liquid.setLayers(snap.layers || [], snap.total_liquid_ml, opticsTables ?? defaultOptics, snap.solids || []);
         state.liquidColor = liquid.getApparentHex();
         causticCol.set(state.liquidColor);
         const mx = Math.max(causticCol.r, causticCol.g, causticCol.b);
@@ -601,7 +602,7 @@ export function createGlassware(state: VesselState): VesselBundle {
         caustic.position.set(KEY_DIR_X * off, groundY - group.position.y + 0.07, KEY_DIR_Z * off);
         caustic.scale.set(r * 1.5, 1, r * 1.1);
         caustic.rotation.y = Math.atan2(KEY_DIR_Z, KEY_DIR_X) * -1;
-        causticMat.opacity = 0.32 * causticLevel * k;
+        causticMat.opacity = 0.07 * causticLevel * k; // the worktop is nearly black: it gives little of the light back
       }
     },
 

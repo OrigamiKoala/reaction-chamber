@@ -2,6 +2,7 @@
 // manual stopcock levers (burette, separatory funnel), tip-to-vessel drain targets and the drops / stream that leave the tip.
 // Owned by BenchScene (`scene.titration`); all chemistry goes through the FlowSink supplied by `host.openDrain`.
 import * as THREE from 'three';
+import { clearLiquid, tintLiquid } from '../render/glass_material';
 import type { VesselBundle } from './glassware';
 import { DropFall, PourStream } from './animations';
 import type { DropSpot, FlowSink } from './handling';
@@ -183,7 +184,7 @@ class Dispenser {
     bundle.group.add(this.arc);
 
     // the drop swelling at the tip
-    this.pendantMat = new THREE.MeshPhysicalMaterial({ color: 0xeef6fb, roughness: 0.03, transparent: true, opacity: 0.8, depthWrite: false });
+    this.pendantMat = clearLiquid('#f4f9fb', 0.23, false);
     this.pendant = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 9), this.pendantMat);
     const tip = bundle.tipLocal() ?? new THREE.Vector3();
     this.pendant.position.set(tip.x, tip.y - 0.1, tip.z);
@@ -924,7 +925,7 @@ export class TitrationRig {
       d.pendant.scale.setScalar(s);
       const tip = b.tipLocal() ?? new THREE.Vector3();
       d.pendant.position.set(tip.x, tip.y - 0.05 - 0.2 * s, tip.z);
-      if (d.colourT <= 0) d.pendantMat.color.copy(tintFor(hex));
+      if (d.colourT <= 0) tintLiquid(d.pendantMat, tintFor(hex));
     }
     // falling drops
     if (drops > 0 || d.drops) {

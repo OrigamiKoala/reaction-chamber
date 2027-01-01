@@ -4,21 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light" />
-    <title>Reaction Chamber: Virtual Chemistry Lab Simulator</title>
-    <meta name="description" content="Free virtual chemistry lab in the browser. Mix reagents on a 3D bench and see computed pH, temperature, precipitates, titrations, NMR and mass spectra." />
+    <title>Reaction Chamber: Unlimited Virtual Chemistry Lab</title>
+    <meta name="description" content="Free virtual chemistry lab with unlimited experiments and limitless reagents. Mix anything on a photorealistic 3D bench: reactions are calculated on the spot." />
     <link rel="canonical" href="%SITE_URL%" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Reaction Chamber" />
-    <meta property="og:title" content="Reaction Chamber: Virtual Chemistry Lab Simulator" />
-    <meta property="og:description" content="Free virtual chemistry lab in the browser. Mix reagents on a 3D bench and see computed pH, temperature, precipitates, titrations, NMR and mass spectra." />
+    <meta property="og:title" content="Reaction Chamber: Unlimited Virtual Chemistry Lab" />
+    <meta property="og:description" content="Free virtual chemistry lab with unlimited experiments and limitless reagents. Mix anything on a photorealistic 3D bench: reactions are calculated on the spot." />
     <meta property="og:url" content="%SITE_URL%" />
     <meta property="og:image" content="%SITE_URL%og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="The 3D bench: a beaker on a hot plate with a pH probe and a thermometer, and reagent bottles on the shelf" />
+    <meta property="og:image:alt" content="A laboratory bench: a deep blue copper ammonia solution on a hot plate, iron nitrate in a cylinder, a flask of pink indicator, and reagent bottles on the shelf" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">
       {
@@ -36,11 +36,18 @@
             "@id": "%SITE_URL%#app",
             "name": "Reaction Chamber",
             "url": "%SITE_URL%",
-            "description": "Free virtual chemistry lab in the browser. Mix reagents on a 3D bench and see computed pH, temperature, precipitates, titrations, NMR and mass spectra.",
+            "description": "Free virtual chemistry lab with unlimited experiments and limitless reagents. Mix anything on a photorealistic 3D bench: reactions are calculated on the spot.",
             "image": "%SITE_URL%og.jpg",
             "applicationCategory": "EducationalApplication",
             "operatingSystem": "Any",
             "browserRequirements": "Requires JavaScript, WebAssembly and WebGL 2",
+            "featureList": [
+              "Unlimited experiments: no scripted exercises, no quotas, reagents never run out",
+              "Limitless reagents: any compound found in PubChem can be added to the shelf",
+              "Reactions calculated on the spot from thermodynamic and kinetic data",
+              "Titration, filtration, gas collection and electrochemical cells",
+              "pH meter, UV-Vis, NMR and GC/MS readings of whatever is in the vessel"
+            ],
             "isAccessibleForFree": true,
             "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
             "isPartOf": { "@id": "%SITE_URL%#website" }
@@ -74,12 +81,12 @@
         <!-- Shown instead of the bench where it cannot run: no WebGL 2 (search crawlers included) or no JavaScript. -->
         <section class="intro" id="intro" hidden>
           <div class="intro-note" data-nosnippet>The 3D bench needs JavaScript and WebGL 2, which this browser does not provide.</div>
-          <p>Reaction Chamber is a virtual chemistry lab that runs in the browser. You pour, heat, stir, titrate and filter on a 3D bench, and a chemistry engine computes what happens: equilibria, reaction rates, heat and phase changes.</p>
+          <p>Reaction Chamber is a virtual chemistry lab with unlimited experimentation and limitless reagents. Pour, heat, stir, titrate and filter on a photorealistic 3D bench. Nothing is scripted: the chemistry engine calculates every reaction on the spot.</p>
           <ul>
-            <li>Acids and bases, precipitation, complexes, redox, gas evolution, boiling and freezing</li>
-            <li>Titration, filtration, gas collection, separatory funnel and electrochemical cell setups</li>
-            <li>pH meter, thermometer, balance, UV-Vis spectrophotometer, NMR and GC/MS</li>
-            <li>Compounds imported from PubChem react through the same engine</li>
+            <li><strong>Unlimited experiments.</strong> Any reagents, amounts, order and temperature, as often as you like, free and without an account.</li>
+            <li><strong>Limitless reagents.</strong> Search PubChem by name, formula or CAS number and put the compound on your shelf; bottles never run out.</li>
+            <li><strong>Reactions calculated on the spot.</strong> Equilibria, rates, heat, gas, precipitates, colours and phase changes are computed for the exact mixture in the vessel.</li>
+            <li><strong>Real instruments.</strong> pH meter, thermometer, balance, UV-Vis, NMR and GC/MS, with setups for titration, filtration, gas collection and electrochemical cells.</li>
           </ul>
           <p><a href="about.html">About the simulator: experiments, instruments, controls and limits</a></p>
         </section>

@@ -28,7 +28,7 @@ const out = await build({
   format: 'esm',
   write: false,
   logLevel: 'error',
-  alias: { three: path.join(web, 'node_modules', 'three', 'build', 'three.module.js') },
+  nodePaths: [path.join(web, 'node_modules')],
 });
 const code = out.outputFiles[0].text;
 const M = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
