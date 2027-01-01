@@ -3,6 +3,7 @@
 // The chemistry (gas moving from the flask headspace into the collector, moles conserved) lives in the engine
 // (engine/src/gas.rs); this file only draws it and forwards link / unlink requests through `GasHost`.
 import * as THREE from 'three';
+import { wholeGlass } from '../render/glass_material';
 import type { VesselBundle } from './glassware';
 import type { VesselSnapshot } from '../types/sim';
 import { plungerMl } from './gas_math';
@@ -35,23 +36,8 @@ function warnOnce(key: string, e: unknown) {
   console.warn(`[gas] ${key}`, e);
 }
 
-let glassMat: THREE.MeshPhysicalMaterial | null = null;
 let sleeveMat: THREE.MeshStandardMaterial | null = null;
 let proxyMat: THREE.MeshBasicMaterial | null = null;
-
-function tubeMaterial(): THREE.MeshPhysicalMaterial {
-  glassMat ??= new THREE.MeshPhysicalMaterial({
-    color: 0xd3e6ef,
-    transparent: true,
-    opacity: 0.42,
-    roughness: 0.08,
-    metalness: 0,
-    envMapIntensity: 0.8,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  return glassMat;
-}
 
 function rubberMaterial(): THREE.MeshStandardMaterial {
   sleeveMat ??= new THREE.MeshStandardMaterial({ color: 0x2b2f33, roughness: 0.7, metalness: 0 });
@@ -116,7 +102,7 @@ export class GasTubes {
     this.unlink(srcId);
     const group = new THREE.Group();
     group.name = `gas-tube-${srcId}`;
-    const glass = new THREE.Mesh(new THREE.BufferGeometry(), tubeMaterial());
+    const glass = new THREE.Mesh(new THREE.BufferGeometry(), wholeGlass());
     glass.renderOrder = 40;
     glass.raycast = () => {};
     const sleeveA = new THREE.Mesh(this.sleeveGeo, rubberMaterial());

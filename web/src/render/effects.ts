@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { VesselSnapshot, SolidVisual, FumeVisual, GasFlux } from '../types/sim';
 import { VesselProfile, heightForVolume, innerRadiusAt, outerRadiusAt } from './glass_profiles';
 import { LiquidBody } from './liquid_material';
+import { wholeGlass } from './glass_material';
 import { SpriteParticles, BubbleSystem } from './particles';
 import { FlameCluster } from './flame';
 import { softSpriteTexture, smokePuffTexture, dropletsTexture } from './textures';
@@ -29,8 +31,39 @@ const condGeoCache = new Map<string, THREE.BufferGeometry>();
 function getCrystalGeo() {
   return (crystalGeo ??= new THREE.OctahedronGeometry(1, 0));
 }
+/** A crumpled flake of curd or gel: a sphere folded by a few octaves of ridges. */
 function getLumpGeo() {
-  return (lumpGeo ??= new THREE.IcosahedronGeometry(1, 1));
+  if (lumpGeo) return lumpGeo;
+  const g = mergeVertices(new THREE.IcosahedronGeometry(1, 7).deleteAttribute('uv').deleteAttribute('normal'));
+  // the normals stay those of the sphere: light goes through a floc, its folds cast no hard shading
+  g.setAttribute('normal', g.attributes.position.clone());
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    let f = 1;
+    for (let o = 0; o < 4; o++) {
+      const k = 2.1 * 1.9 ** o;
+      f -= (0.34 / 1.55 ** o) * Math.abs(Math.sin(v.x * k + o * 1.7 + 1.3 * Math.sin(v.y * k * 0.8)) * Math.cos(v.z * k * 0.9 + o * 2.3 + v.y * k * 0.6));
+    }
+    pos.setXYZ(i, v.x * f, v.y * f, v.z * f);
+  }
+  return (lumpGeo = g);
+}
+
+const LUMPS = 150;
+
+/** Flocs are mostly water: thin and frayed at the edge, denser in the middle. */
+function flocMaterial(): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.9, depthWrite: false });
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `diffuseColor.a *= smoothstep( 0.02, 0.75, abs( dot( normalize( normal ), normalize( vViewPosition ) ) ) );
+      #include <opaque_fragment>`
+    );
+  };
+  return m;
 }
 function getFoamGeo() {
   return (foamGeo ??= new THREE.IcosahedronGeometry(1, 1));
@@ -83,9 +116,7 @@ const crystalMat = () =>
     color: 0xffffff,
     roughness: 0.08,
     metalness: 0,
-    clearcoat: 0.2,
-    clearcoatRoughness: 0.05,
-    envMapIntensity: 0.7,
+    ior: 1.55,
     transparent: true,
     opacity: 0.9,
     flatShading: true,
@@ -256,7 +287,7 @@ export class VesselEffects {
     this.precip.behaviour = (i, dt) => this.precipBehaviour(i, dt);
 
     // foam head
-    this.foamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0, envMapIntensity: 1.2 });
+    this.foamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0 });
     this.foam = new THREE.InstancedMesh(getFoamGeo(), this.foamMat, 260);
     this.foam.count = 0;
     this.foam.visible = false;
@@ -308,7 +339,7 @@ export class VesselEffects {
           float nv = abs( dot( normalize( vN ), normalize( vV ) ) );
           float a = t.a * uAmount * band * ( 0.7 + 0.3 * ( 1.0 - nv ) );
           if ( a < 0.004 ) discard;
-          gl_FragColor = vec4( vec3( 0.92, 0.95, 0.97 ) * ( 0.75 + 0.35 * t.r ), a );
+          gl_FragColor = vec4( vec3( 0.8, 0.84, 0.86 ) * ( 0.55 + 0.75 * t.r ), a * 0.8 );
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -331,8 +362,8 @@ export class VesselEffects {
     this.crystals.raycast = () => {};
     this.lumps = new THREE.InstancedMesh(
       getLumpGeo(),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, transparent: true, opacity: 0.92 }),
-      40
+      flocMaterial(),
+      LUMPS
     );
     this.lumps.count = 0;
     this.lumps.visible = false;
@@ -579,7 +610,7 @@ export class VesselEffects {
       this.layoutCrystals(wsum > 0 ? this.bedColorTarget : new THREE.Color(1, 1, 1));
     }
     // gel / curd lumps
-    const nL = lumpMass > 1e-4 ? Math.min(40, Math.floor(4 + Math.sqrt(lumpMass) * 30)) : 0;
+    const nL = lumpMass > 1e-4 ? Math.min(LUMPS, Math.floor(8 + Math.sqrt(lumpMass) * 190)) : 0;
     if (nL !== this.lumpCount) {
       this.lumpCount = nL;
       this.layoutLumps(lumpCol, lumpMass > 0 ? lumpSusp / lumpMass : 0);
@@ -633,15 +664,15 @@ export class VesselEffects {
     this.lumps.count = n;
     this.lumps.visible = n > 0;
     const lm = this.lumps.material as THREE.MeshStandardMaterial;
-    lm.color.copy(col);
+    lm.color.setRGB(col.r ** 1.3, col.g ** 1.3, col.b ** 1.3).multiplyScalar(0.9);
     // a flocculent precipitate hanging in the liquid is translucent; settled curds are denser
-    lm.opacity = 0.92 - 0.38 * Math.max(0, Math.min(1, suspFrac));
+    lm.opacity = 0.9 - 0.45 * Math.max(0, Math.min(1, suspFrac));
     this.lumpState = [];
     for (let i = 0; i < n; i++) {
       const susp = prand(i, 11) < suspFrac;
       this.lumpState.push({
         x: 0, y: 0, z: 0,
-        s: (0.12 + prand(i, 12) * 0.23) * Math.min(1.3, p.rimInnerRadius / 3),
+        s: (0.07 + prand(i, 12) ** 3 * 0.34) * Math.min(1.3, p.rimInnerRadius / 3),
         floatY: prand(i, 13),
         susp,
         ph: prand(i, 14) * 6.28,
@@ -696,18 +727,7 @@ export class VesselEffects {
     if (this.sealed) this.popStopper();
 
     const n = 34;
-    const mat = new THREE.MeshPhysicalMaterial({
-      color: 0xf2f8f5,
-      roughness: 0.04,
-      metalness: 0,
-      transparent: true,
-      opacity: 0.38,
-      envMapIntensity: 0.6,
-      clearcoat: 0.1,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    this.shards = new THREE.InstancedMesh(getShardGeo(), mat, n);
+    this.shards = new THREE.InstancedMesh(getShardGeo(), wholeGlass(), n);
     this.shards.frustumCulled = false;
     this.shards.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.shards.raycast = () => {};
@@ -743,9 +763,7 @@ export class VesselEffects {
         roughness: 0.03,
         metalness: 0,
         transparent: true,
-        opacity: 0.55,
-        clearcoat: 0.3,
-        envMapIntensity: 0.6,
+        opacity: 0.5,
         depthWrite: false,
         polygonOffset: true,
         polygonOffsetFactor: -2,
@@ -1497,7 +1515,7 @@ export class VesselEffects {
       L.y = y;
       tmpP.set(L.x, L.y, L.z);
       tmpQ.setFromEuler(tmpE.set(L.ph, L.ph * 2, 0));
-      tmpS.set(L.s, L.s * 0.7, L.s * 0.9);
+      tmpS.set(L.s * 1.2, L.s * 0.55, L.s * 0.95);
       tmpM.compose(tmpP, tmpQ, tmpS);
       this.lumps.setMatrixAt(i, tmpM);
     }
@@ -1569,8 +1587,8 @@ export class VesselEffects {
   }
 
   /** Brightness of any flame in this vessel (for the shared fire light) and its local height. */
-  public flameStrength(time: number): number {
-    return this.flame.brightness(time);
+  public flameStrength(time: number, colour?: THREE.Color): number {
+    return this.flame.brightness(time, colour);
   }
   public flameLocalY(): number {
     return this.flame.group.position.y + 3;

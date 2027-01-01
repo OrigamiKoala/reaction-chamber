@@ -104,7 +104,6 @@ export class BathVisual {
         opacity: 0.3,
         roughness: 0.12,
         metalness: 0,
-        envMapIntensity: 0.7,
         side,
         depthWrite: false,
       });
@@ -121,7 +120,6 @@ export class BathVisual {
         roughness: 0.05,
         metalness: 0,
         ior: 1.333,
-        envMapIntensity: 1.0,
         depthWrite: false,
         side,
       });
@@ -138,7 +136,6 @@ export class BathVisual {
       roughness: 0.03,
       metalness: 0,
       clearcoat: 0.6,
-      envMapIntensity: 1.2,
       depthWrite: false,
     });
     const disc = new THREE.CircleGeometry(wr, 56);
@@ -165,7 +162,6 @@ export class BathVisual {
       roughness: 0.18,
       metalness: 0,
       clearcoat: 0.5,
-      envMapIntensity: 1.1,
       flatShading: true,
     });
     const mkIce = () => {

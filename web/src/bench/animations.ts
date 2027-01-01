@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clearLiquid } from '../render/glass_material';
 import { VesselBundle } from './glassware';
 import { SpriteParticles } from '../render/particles';
 import { softSpriteTexture, smokePuffTexture } from '../render/textures';
@@ -119,23 +120,13 @@ function streamGeometry(p0: THREE.Vector3, dirH: THREE.Vector3, D: number, H: nu
 }
 
 function streamMaterial(colorHex: string, ior = 1.333): { mat: THREE.MeshPhysicalMaterial; head: { value: number }; tail: { value: number }; time: { value: number } } {
-  const c = new THREE.Color(colorHex);
-  const lum = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
   const head = { value: 0 };
   const tail = { value: 0 };
   const time = { value: 0 };
-  const mat = new THREE.MeshPhysicalMaterial({
-    color: lum > 0.82 ? new THREE.Color(0xeef6fb) : c,
-    roughness: 0.04,
-    metalness: 0,
-    ior: Math.min(2.333, Math.max(1.0, ior)),
-    transparent: true,
-    opacity: lum > 0.82 ? 0.32 : 0.82,
-    envMapIntensity: 1.6,
-    depthWrite: false,
-    clearcoat: 0.5,
-  });
-  mat.onBeforeCompile = (sh) => {
+  const mat = clearLiquid(colorHex, 0.3, false, Math.min(2.333, Math.max(1.0, ior)));
+  const refract = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    refract.call(mat, sh, r);
     sh.uniforms.uHead = head;
     sh.uniforms.uTail = tail;
     sh.uniforms.uTimeS = time;
@@ -332,16 +323,7 @@ export function dropsTask(
   dropGeo ??= new THREE.SphereGeometry(0.23, 14, 10);
   const pip = makePipette();
   scene.add(pip);
-  const c = new THREE.Color(colorHex);
-  const lum = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
-  const dropMat = new THREE.MeshPhysicalMaterial({
-    color: lum > 0.82 ? 0xeef6fb : c,
-    roughness: 0.03,
-    transparent: true,
-    opacity: lum > 0.82 ? 0.45 : 0.85,
-    envMapIntensity: 2,
-    depthWrite: false,
-  });
+  const dropMat = clearLiquid(colorHex, 0.23, false);
   const tPos = target.group.position.clone();
   const rimTop = tPos.y + target.profile.rimY + target.profile.baseOffsetY;
   const dir = new THREE.Vector3(start.x - tPos.x, 0, start.z - tPos.z);
@@ -396,7 +378,7 @@ export function dropsTask(
           d.done = true;
           scene.remove(d.m);
           const lp = target.glassRoot.worldToLocal(d.m.position.clone());
-          target.effects.splashAt(lp.x, lp.z, c, 4, 0.5);
+          target.effects.splashAt(lp.x, lp.z, new THREE.Color(colorHex), 4, 0.5);
           land();
         }
       }
@@ -1099,15 +1081,7 @@ export class DropFall extends FallerSet {
     super(scene);
     dropGeo ??= new THREE.SphereGeometry(0.23, 14, 10);
     this.col = new THREE.Color(colorHex);
-    const lum = this.col.r * 0.3 + this.col.g * 0.59 + this.col.b * 0.11;
-    this.mat = new THREE.MeshPhysicalMaterial({
-      color: lum > 0.82 ? 0xeef6fb : this.col,
-      roughness: 0.03,
-      transparent: true,
-      opacity: lum > 0.82 ? 0.45 : 0.85,
-      envMapIntensity: 2,
-      depthWrite: false,
-    });
+    this.mat = clearLiquid(colorHex, 0.23, false);
   }
   public drop(tip: THREE.Vector3) {
     const m = new THREE.Mesh(dropGeo!, this.mat);

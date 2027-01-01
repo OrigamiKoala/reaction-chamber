@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wholeGlass } from '../render/glass_material';
 import type { SimController } from '../sim/sim_controller';
 import type { UvVisScan } from '../types/sim';
 import { LcdDisplay, frontPlate, roundedBox } from './lcd';
@@ -88,7 +89,7 @@ export class Spectrophotometer {
     const holder = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.8, 2.6), new THREE.MeshStandardMaterial({ color: 0x25292e, roughness: 0.6 }));
     holder.position.set(7.2, 11.4, -1.0);
     this.group.add(holder);
-    const glass = new THREE.MeshPhysicalMaterial({ color: 0xe9f2f7, transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0 });
+    const glass = wholeGlass();
     const cuv = new THREE.Mesh(new THREE.BoxGeometry(1.25, 4.6, 1.25), glass);
     cuv.position.y = 2.3;
     const liquid = new THREE.Mesh(new THREE.BoxGeometry(1.05, 3.0, 1.05), new THREE.MeshStandardMaterial({ color: 0x9cc8e6, transparent: true, opacity: 0.7, roughness: 0.2 }));
