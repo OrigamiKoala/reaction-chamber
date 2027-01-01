@@ -111,6 +111,10 @@ RUST_SRC = "Munsell colour of the mineral (ferrihydrite 5YR 4/6, hematite 2.5YR 
 for sid, rgb, phrase in (("Fe(OH)3(s)", [0.274, 0.098, 0.031], "rust-brown gel"), ("Fe2O3(s)", [0.175, 0.040, 0.023], "red-brown powder")):
     species[sid].update({"colour": {"rgb_linear": rgb, "subject": "solid", "confidence": 0.7, "phrase": phrase}, "source": RUST_SRC})
 
+# silver chromate: the absorption tails off slowly above the 1.8 eV gap, a sharp edge there would be black
+species["Ag2CrO4(s)"].update({"colour": {"rgb_linear": [0.332, 0.042, 0.016], "subject": "solid", "confidence": 0.7, "phrase": "brick-red powder"},
+                               "source": "colour of the mineral row in pipeline/data/solubility_products.csv (#9c3a22), recalled"})
+
 # ------------------------------------------------------------------------------------------------ molar refraction (R_D, cm3/mol)
 MR_SRC = "Vogel/Eisenlohr molar refractions and Shannon & Fischer (2006) ionic polarisabilities (R = 2.52 alpha / A^3), recalled"
 molar_refraction = {
