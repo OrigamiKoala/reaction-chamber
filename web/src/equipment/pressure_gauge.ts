@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { scaledCanvas, sharpPrint } from '../render/print_texture';
 import { VesselSnapshot } from '../types/sim';
 import { GlasswareMeshBundle } from '../bench/glassware';
 
@@ -37,10 +38,8 @@ export class PressureGauge {
     bezel.position.z = 0.66;
     this.dial.add(bezel);
 
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 512;
-    const ctx = c.getContext('2d')!;
+    const { canvas: c, ctx: c2d } = scaledCanvas(512, 512, 2);
+    const ctx = c2d!;
     ctx.fillStyle = '#fbfbf8';
     ctx.beginPath();
     ctx.arc(256, 256, 250, 0, Math.PI * 2);
@@ -76,8 +75,7 @@ export class PressureGauge {
     ctx.fillText('GAUGE', 256, 372);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    const face = new THREE.Mesh(new THREE.CircleGeometry(2.7, 48), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
+    const face = new THREE.Mesh(new THREE.CircleGeometry(2.7, 48), sharpPrint(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 })));
     face.position.z = 0.66;
     this.dial.add(face);
 

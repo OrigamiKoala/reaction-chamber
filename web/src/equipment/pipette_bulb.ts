@@ -4,6 +4,7 @@
 // buttons as the real thing. `setSqueeze` animates the bulb: +1 = squeezed flat (liquid pushed out), -1 = relaxed wide
 // (vacuum, liquid drawn up).
 import * as THREE from 'three';
+import { scaledCanvas, sharpPrint } from '../render/print_texture';
 
 let rubber: THREE.MeshPhysicalMaterial | null = null;
 let plastic: THREE.MeshStandardMaterial | null = null;
@@ -24,9 +25,7 @@ function materials() {
 function letterMaterial(ch: string): THREE.MeshBasicMaterial {
   let m = letterMats.get(ch);
   if (m) return m;
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
+  const { canvas: c, ctx: g } = scaledCanvas(64, 64, 4);
   if (g) {
     g.fillStyle = '#1a1c1e';
     g.beginPath();
@@ -40,7 +39,7 @@ function letterMaterial(ch: string): THREE.MeshBasicMaterial {
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false });
+  m = sharpPrint(new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
   letterMats.set(ch, m);
   return m;
 }

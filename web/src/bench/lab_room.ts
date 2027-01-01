@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { scaledCanvas, sharpPrint } from '../render/print_texture';
 import { autoFitText } from './text_fit';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
@@ -436,11 +437,8 @@ function buildAnalyticalBench(scene: THREE.Scene) {
 // ---------------------------------------------------------------------------------------------------------------- props
 const steelMat = () => new THREE.MeshStandardMaterial({ color: 0xc9ced2, metalness: 0.9, roughness: 0.3 });
 
-function signTexture(draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void, w: number, h: number): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
+function signTexture(draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void, w: number, h: number, scale = 3): THREE.CanvasTexture {
+  const { canvas, ctx } = scaledCanvas(w, h, scale);
   if (ctx) {
     autoFitText(ctx, w);
     draw(ctx, w, h);
@@ -577,7 +575,7 @@ function buildNmrBay(scene: THREE.Scene) {
   scene.add(hose);
 
   // signs on the back wall behind the magnet
-  const signMat = new THREE.MeshBasicMaterial({ map: magnetSignTexture(), toneMapped: true, color: 0xe6e6e6 });
+  const signMat = sharpPrint(new THREE.MeshBasicMaterial({ map: magnetSignTexture(), toneMapped: true, color: 0xe6e6e6 }));
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(33, 44), signMat);
   sign.position.set(cx - 50, 62, ROOM.zBay + 0.3);
   scene.add(sign);
@@ -607,7 +605,7 @@ function buildNmrBay(scene: THREE.Scene) {
   scene.add(lever, rose);
   const doorSign = new THREE.Mesh(
     new THREE.PlaneGeometry(22, 14),
-    new THREE.MeshBasicMaterial({
+    sharpPrint(new THREE.MeshBasicMaterial({
       map: signTexture((ctx, w, h) => {
         ctx.fillStyle = '#143a6b';
         ctx.fillRect(0, 0, w, h);
@@ -621,7 +619,7 @@ function buildNmrBay(scene: THREE.Scene) {
         ctx.fillText('Authorised users only', w / 2, h * 0.85);
       }, 440, 280),
       toneMapped: true,
-    })
+    }))
   );
   doorSign.position.set(doorX, fy + 172, ROOM.zBay + 4.4);
   scene.add(doorSign);
@@ -646,7 +644,7 @@ function buildNmrBay(scene: THREE.Scene) {
   // this is a non-magnetic (aluminium / brass free) model: say so on its label
   const extLabel = new THREE.Mesh(
     new THREE.PlaneGeometry(7.5, 10),
-    new THREE.MeshBasicMaterial({
+    sharpPrint(new THREE.MeshBasicMaterial({
       map: signTexture((ctx, w, h) => {
         ctx.fillStyle = '#f2f2ee';
         ctx.fillRect(0, 0, w, h);
@@ -661,7 +659,7 @@ function buildNmrBay(scene: THREE.Scene) {
         ctx.fillText('CO2', w / 2, h * 0.75);
       }, 150, 200),
       toneMapped: true,
-    })
+    }))
   );
   extLabel.position.set(0, 19, 5.25);
   ext.add(extLabel);

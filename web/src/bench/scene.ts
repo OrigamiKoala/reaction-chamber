@@ -1645,6 +1645,15 @@ export class BenchScene {
   };
 
   // ---------------------------------------------------------------- loop
+  /** Redraw the labels of bottles seen close up at a finer resolution (at most one bottle per frame: it takes a few ms). */
+  private updateLabelDetail() {
+    const cam = this.camera.position;
+    // screen pixels per cm at a distance of 1 cm
+    const k = this.renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2));
+    const near = (a: BottleAssembly) => Math.max(1, a.group.position.distanceTo(cam) - a.radius - a.height / 2);
+    for (const a of this.shelf.assemblies()) if (a.setLabelDetail(k / near(a))) return;
+  }
+
   private sortRenderOrder() {
     const cam = this.camera.position;
     const items: { d: number; set: (b: number) => void }[] = [];
@@ -1746,6 +1755,7 @@ export class BenchScene {
     this.updateProbes(dt);
     this.updateHover();
     this.sortRenderOrder();
+    this.updateLabelDetail();
 
     this.shadowTimer += dt;
     if (this.shadowDirty || animBusy || this.shadowTimer > 0.5) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sharpPrint } from '../render/print_texture';
 import { VesselState } from '../types';
 import { VesselSnapshot, OpticsTables } from '../types/sim';
 import { VesselEffects } from '../render/effects';
@@ -239,13 +240,13 @@ function decalsFor(p: VesselProfile): DecalSet {
 function getDecalMaterial(key: string, tex: THREE.Texture) {
   let m = decalMat.get(key);
   if (!m) {
-    m = new THREE.MeshBasicMaterial({
+    m = sharpPrint(new THREE.MeshBasicMaterial({
       map: tex,
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -2,
-    });
+    }));
     decalMat.set(key, m);
   }
   return m;

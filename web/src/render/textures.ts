@@ -623,7 +623,8 @@ export function thermometerScaleTexture(): THREE.Texture {
   return cached('thermoscale', () => {
     const W = 64;
     const H = 2048;
-    const [c, g] = canvas(W, H);
+    const [c, g] = canvas(W * 2, H * 2);
+    g.setTransform(2, 0, 0, 2, 0, 0); // drawn in W x H units, two pixels each
     g.fillStyle = '#f3f1e8';
     g.fillRect(0, 0, W, H);
     g.fillStyle = '#1b1b1b';

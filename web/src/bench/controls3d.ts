@@ -3,6 +3,7 @@
 // drag up / down (or scroll) turns a knob, a click steps a selector or presses a button. The instruments own their
 // controls and report changes through plain callbacks; nothing here knows about chemistry.
 import * as THREE from 'three';
+import { scaledCanvas, sharpPrint } from '../render/print_texture';
 import { autoFitText } from './text_fit';
 import { roundedBox } from '../equipment/lcd';
 
@@ -38,11 +39,9 @@ export function place<T extends Control3D>(c: T, parent: THREE.Object3D, pos: [n
 }
 
 // ------------------------------------------------------------------ canvas helpers
-export function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
+/** `scale` = canvas pixels per drawing unit (the drawing code keeps its w x h coordinates). */
+export function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void, scale = 1): THREE.CanvasTexture {
+  const { canvas, ctx } = scaledCanvas(w, h, scale);
   if (ctx) {
     autoFitText(ctx, w);
     draw(ctx, w, h);
@@ -56,7 +55,7 @@ export function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingC
 /** Flat printed legend (no lighting): a plane in the XZ plane facing +Y, text-up = -Z. */
 export function legendPlane(wCm: number, hCm: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void, px = 128): THREE.Mesh {
   const tex = canvasTexture(Math.round(wCm * px), Math.round(hCm * px), draw);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(wCm, hCm), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(wCm, hCm), sharpPrint(new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false })));
   m.rotation.x = -Math.PI / 2;
   m.raycast = () => {};
   m.renderOrder = 2;
@@ -666,6 +665,9 @@ export class Rocker implements Control3D {
 }
 
 // ------------------------------------------------------------------ on-instrument screen
+/** Canvas pixels per drawing unit of an instrument screen. */
+const SCREEN_SCALE = 2;
+
 export class ScreenPanel {
   public readonly mesh: THREE.Mesh;
   private canvas: HTMLCanvasElement;
@@ -675,15 +677,19 @@ export class ScreenPanel {
   /** Counts redraws, so a viewer (the lab PC) can tell when the content changed. */
   public version = 0;
 
+  /** Size of the picture in drawing units (the canvas has `SCREEN_SCALE` pixels per unit). */
+  private w: number;
+  private h: number;
+
   constructor(wCm: number, hCm: number, px = 56) {
-    this.canvas = document.createElement('canvas');
-    this.canvas.width = Math.round(wCm * px);
-    this.canvas.height = Math.round(hCm * px);
-    this.ctx = this.canvas.getContext('2d')!;
+    this.w = Math.round(wCm * px);
+    this.h = Math.round(hCm * px);
+    const { canvas, ctx } = scaledCanvas(this.w, this.h, SCREEN_SCALE);
+    this.canvas = canvas;
+    this.ctx = ctx!;
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace;
-    this.tex.anisotropy = 4;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(wCm, hCm), new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false }));
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(wCm, hCm), sharpPrint(new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false })));
     this.mesh.raycast = () => {};
   }
 
@@ -691,7 +697,7 @@ export class ScreenPanel {
   public draw(key: string, fn: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): void {
     if (key === this.lastKey) return;
     this.lastKey = key;
-    fn(this.ctx, this.canvas.width, this.canvas.height);
+    fn(this.ctx, this.w, this.h);
     this.tex.needsUpdate = true;
     this.version++;
   }

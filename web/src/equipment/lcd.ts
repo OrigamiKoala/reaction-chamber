@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sharpPrint } from '../render/print_texture';
 
 /**
  * Small canvas LCD (reflective segment style). Redraws only when the text changes.
@@ -20,13 +21,12 @@ export class LcdDisplay {
     }
   ) {
     this.canvas = document.createElement('canvas');
-    this.canvas.width = 512;
-    this.canvas.height = Math.round((512 * heightCm) / widthCm);
+    this.canvas.width = 1024;
+    this.canvas.height = Math.round((1024 * heightCm) / widthCm);
     this.ctx = this.canvas.getContext('2d')!;
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
-    this.texture.anisotropy = 4;
-    const mat = new THREE.MeshBasicMaterial({ map: this.texture, toneMapped: false });
+    const mat = sharpPrint(new THREE.MeshBasicMaterial({ map: this.texture, toneMapped: false }));
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(widthCm, heightCm), mat);
     this.mesh.raycast = () => {};
   }

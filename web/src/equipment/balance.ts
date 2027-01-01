@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sharpPrint } from '../render/print_texture';
 import { VesselSnapshot } from '../types/sim';
 import { GlasswareMeshBundle } from '../bench/glassware';
 import { roundedBox } from './lcd';
@@ -93,7 +94,7 @@ export class Balance {
     this.group.add(this.tareKey);
     const label = new THREE.Mesh(
       new THREE.PlaneGeometry(3.7, 2.1),
-      new THREE.MeshBasicMaterial({ map: keyLabelTexture('TARE'), transparent: true, toneMapped: false })
+      sharpPrint(new THREE.MeshBasicMaterial({ map: keyLabelTexture('TARE'), transparent: true, toneMapped: false }))
     );
     label.rotation.x = -Math.PI / 2;
     label.position.set(0, 0.62, 0);
@@ -241,13 +242,12 @@ class BalanceScreen {
 
   constructor(widthCm: number, heightCm: number) {
     this.canvas = document.createElement('canvas');
-    this.canvas.width = 640;
-    this.canvas.height = Math.round((640 * heightCm) / widthCm);
+    this.canvas.width = 1280;
+    this.canvas.height = Math.round((1280 * heightCm) / widthCm);
     this.ctx = this.canvas.getContext('2d')!;
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
-    this.texture.anisotropy = 4;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(widthCm, heightCm), new THREE.MeshBasicMaterial({ map: this.texture, toneMapped: false }));
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(widthCm, heightCm), sharpPrint(new THREE.MeshBasicMaterial({ map: this.texture, toneMapped: false })));
     this.mesh.raycast = () => {};
   }
 
@@ -308,6 +308,5 @@ function keyLabelTexture(text: string): THREE.CanvasTexture {
   ctx.fillText(text, c.width / 2, c.height / 2 + 4);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
   return t;
 }

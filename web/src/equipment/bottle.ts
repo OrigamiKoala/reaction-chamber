@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sharpPrint } from '../render/print_texture';
 import { ReagentCatalogEntry } from '../types/sim';
 import { clearGlass, createGlassMesh, makeGlassMaterial } from '../render/glass_material';
 import { GROUND_EPS } from '../render/glass_profiles';
@@ -53,6 +54,11 @@ export interface BottleAssembly {
   setHover: (on: boolean) => void;
   /** Label glow pulse 0..1 (draws the eye to a shelf bottle). */
   setGlow: (v: number) => void;
+  /**
+   * Screen pixels one cm of the label covers now: the label is redrawn finer when it is seen close up and coarser again
+   * afterwards (the fine one takes 4x the memory). True when it was redrawn.
+   */
+  setLabelDetail: (pxPerCm: number) => boolean;
   dispose: () => void;
 }
 
@@ -167,10 +173,13 @@ function capGeo(kind: BottleKind) {
   });
 }
 
+/** Angle the label wraps around the bottle, rad: narrow enough that the reagent stays visible beside it. */
+const LABEL_ARC = 1.9;
+
 function labelGeo(kind: BottleKind) {
   return geo('label_' + kind, () => {
     const s = SPECS[kind];
-    const L = 1.9; // narrower than before so the reagent inside stays visible beside / above the label
+    const L = LABEL_ARC;
     // Same segment count as the body lathe (48) and a clearance larger than the chord sagitta, so the
     // label never dips behind the (opaque, for HDPE bottles) body polygon.
     const g = new THREE.CylinderGeometry(s.R + 0.04, s.R + 0.04, s.labelY1 - s.labelY0, 48, 1, true, -L / 2, L);
@@ -393,13 +402,27 @@ function drawGhs(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: nu
   void h;
 }
 
-export function makeLabelTexture(b: BottleInput, kind: BottleKind): THREE.CanvasTexture {
-  const W = 512;
-  const H = 384;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
+/** Drawing units of a label; the canvas has `scale` pixels per unit. */
+const LABEL_W = 512;
+const LABEL_H = 384;
+/** Canvas scale of a label on the shelf, and of one looked at from close up. */
+export const LABEL_SCALE = { normal: 2, close: 4 };
+
+/** Canvas scale a label needs when one cm of it covers `pxPerCm` screen pixels (`current` = the scale it has). */
+export function labelScaleFor(kind: BottleKind, pxPerCm: number, current: number): number {
+  const texelsPerCm = (LABEL_W * LABEL_SCALE.normal) / (SPECS[kind].R * LABEL_ARC);
+  // step back down only well below the switching point, so a small camera movement does not redraw it again and again
+  const limit = current > LABEL_SCALE.normal ? texelsPerCm * 0.7 : texelsPerCm;
+  return pxPerCm > limit ? LABEL_SCALE.close : LABEL_SCALE.normal;
+}
+
+function drawLabel(c: HTMLCanvasElement, b: BottleInput, kind: BottleKind, scale: number): void {
+  const W = LABEL_W;
+  const H = LABEL_H;
+  c.width = W * scale;
+  c.height = H * scale;
   const ctx = c.getContext('2d')!;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
   // paper
   ctx.fillStyle = '#fbfaf5';
   ctx.fillRect(0, 0, W, H);
@@ -467,9 +490,13 @@ export function makeLabelTexture(b: BottleInput, kind: BottleKind): THREE.Canvas
   ctx.strokeStyle = 'rgba(0,0,0,0.25)';
   ctx.lineWidth = 3;
   ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
+}
+
+export function makeLabelTexture(b: BottleInput, kind: BottleKind): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  drawLabel(c, b, kind, LABEL_SCALE.normal);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
   return t;
 }
 
@@ -579,7 +606,8 @@ export function createBottleAssembly(b: BottleInput): BottleAssembly {
 
   const labelTex = makeLabelTexture(b, kind);
   // transparent so it draws after the (possibly amber) glass it is stuck onto
-  const labelMat = new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.75, metalness: 0, transparent: true, emissive: 0xffffff, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const labelMat = sharpPrint(new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.75, metalness: 0, transparent: true, emissive: 0xffffff, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  let labelScale = LABEL_SCALE.normal;
   const label = new THREE.Mesh(labelGeo(kind), labelMat);
   label.raycast = () => {};
   label.receiveShadow = true;
@@ -650,6 +678,15 @@ export function createBottleAssembly(b: BottleInput): BottleAssembly {
     setGlow: (v: number) => {
       glow = Math.max(0, Math.min(1, v)) * 0.5;
       labelMat.emissiveIntensity = Math.max(glow, hovered ? 0.14 : 0);
+    },
+    setLabelDetail: (pxPerCm: number) => {
+      const scale = labelScaleFor(kind, pxPerCm, labelScale);
+      if (scale === labelScale) return false;
+      labelScale = scale;
+      drawLabel(labelTex.image as HTMLCanvasElement, b, kind, scale);
+      labelTex.dispose(); // GPU storage has a fixed size: drop it, the next frame uploads the new one
+      labelTex.needsUpdate = true;
+      return true;
     },
     dispose: () => {
       labelTex.dispose();

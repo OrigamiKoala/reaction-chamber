@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sharpPrint } from '../render/print_texture';
 import { NmrSpectrumData } from '../types/sim';
 import { frontPlate, roundedBox } from './lcd';
 import { Control3D, PushButton, ScreenPanel, Selector, canvasTexture, place, textLegend } from '../bench/controls3d';
@@ -419,8 +420,8 @@ export class NmrMachine {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('400 MHz  ·  9.4 T  ·  54 mm bore', w / 2, h / 2);
-    });
-    const brandBand = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.3, R + 0.3, 6, 36, 1, true, -0.62, 1.24), new THREE.MeshStandardMaterial({ map: brand, roughness: 0.45, metalness: 0.2 }));
+    }, 3);
+    const brandBand = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.3, R + 0.3, 6, 36, 1, true, -0.62, 1.24), sharpPrint(new THREE.MeshStandardMaterial({ map: brand, roughness: 0.45, metalness: 0.2 })));
     brandBand.position.y = 62;
     this.cryoMagnet.add(brandBand);
     const plateTex = canvasTexture(640, 460, (ctx, w, h) => {
@@ -449,8 +450,8 @@ export class NmrMachine {
       ctx.fillText('Pacemakers · implants', w * 0.5, h * 0.55);
       ctx.fillText('Steel tools · cards · watches', w * 0.5, h * 0.7);
       ctx.fillText('5 gauss line on the floor', w * 0.5, h * 0.85);
-    });
-    const nameplate = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.3, R + 0.3, 24, 36, 1, true, -0.4, 0.8), new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.5 }));
+    }, 2);
+    const nameplate = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.3, R + 0.3, 24, 36, 1, true, -0.4, 0.8), sharpPrint(new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.5 })));
     nameplate.position.y = 84;
     this.cryoMagnet.add(nameplate);
 

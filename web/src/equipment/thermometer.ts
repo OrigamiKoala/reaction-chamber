@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sharpPrint } from '../render/print_texture';
 import { VesselSnapshot } from '../types/sim';
 import { GlasswareMeshBundle } from '../bench/glassware';
 import { createGlassMesh } from '../render/glass_material';
@@ -61,7 +62,7 @@ export class Thermometer {
     // enamel scale backing (faces local +Z)
     const scale = new THREE.Mesh(
       new THREE.PlaneGeometry(0.42, SCALE_Y1 - SCALE_Y0 + 1.2),
-      new THREE.MeshStandardMaterial({ map: thermometerScaleTexture(), roughness: 0.5 })
+      sharpPrint(new THREE.MeshStandardMaterial({ map: thermometerScaleTexture(), roughness: 0.5 }))
     );
     scale.position.set(0, (SCALE_Y0 + SCALE_Y1) / 2, -0.06);
     this.group.add(scale);
