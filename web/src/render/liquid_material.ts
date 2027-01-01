@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { LiquidLayer, OpticsTables } from '../types/sim';
-import { computeSpectralColor, buildOdLut, scatterSummary, LUT_N, LUT_LMAX_CM } from './liquid_shader';
+import './shading';
+import { FRAME, SCENE_THROUGH_GLSL } from './shared';
+import { LiquidLayer, OpticsTables, SolidVisual } from '../types/sim';
+import { computeSpectralColor, buildOdLut, scatterSummary, flocScatter, LUT_N, LUT_LMAX_CM } from './liquid_shader';
 import { VesselProfile, heightForVolume, innerRadiusAt } from './glass_profiles';
 
 /**
@@ -11,7 +13,11 @@ import { VesselProfile, heightForVolume, innerRadiusAt } from './glass_profiles'
  *      Beer–Lambert transmittance exp(-k·L) along the actual view-ray chord through the liquid (analytic ray/cone
  *      intersection per pixel), layer by layer (immiscible layers have their own k).
  *   2. "surface" pass (additive, MeshPhysicalMaterial): environment reflections of the surface (meniscus,
- *      ripples, vortex), plus light in-scattered by suspended solids (turbidity -> milky/cloudy look).
+ *      ripples, vortex), light in-scattered by suspended solids (turbidity -> milky/cloudy look), and the refracted scene: a
+ *      full vessel is a lens, so the line of sight is bent at the wall, followed to the far side, bent out again, and the
+ *      scene behind is looked up there (`labSceneThrough`), dimmed by the same transmittance.
+ * The two passes share the transmitted light: `lqLens` of it is the refracted picture, the rest what lies straight behind
+ * (other vessels, which are not in the opaque picture). Where something opaque stands in the liquid the straight view wins.
  * Geometry is static per vessel type; the fill line is a uniform (side wall fragments above the surface are
  * discarded, the surface disc is displaced in the vertex shader). Nothing is allocated per tick.
  */
@@ -150,11 +156,30 @@ float lqSeg( vec3 p, vec3 d, float tExit, float lo, float hi ) {
   return max( tmax - tmin, 0.0 );
 }
 
+${SCENE_THROUGH_GLSL}
+uniform mat4 uObjToWorld;
+// how far along the line of sight (from the liquid's wall) the nearest opaque thing is, cm
+float lqOpaqueAt( vec3 p ) {
+  if ( uHasGrab < 0.5 ) return 1e4;
+  vec2 uv = gl_FragCoord.xy / uGrabSize;
+  float s = labLinearDepth( texture2D( uGrabDepth, uv ).r );
+  vec3 w = ( uObjToWorld * vec4( p, 1.0 ) ).xyz;
+  float own = ( uViewProj * vec4( w, 1.0 ) ).w;
+  return max( s / own - 1.0, 0.0 ) * distance( w, cameraPosition );
+}
+// share of the transmitted light shown as the refracted picture
+float lqLens( float tExit, float tOpaque ) {
+  return uHasGrab * 0.85 * smoothstep( -0.05, 0.25, tOpaque - tExit );
+}
+
 // returns extinction optical depth (rgb) and writes in-scatter colour weight
-vec3 lqOptics( out vec3 scatterCol, out float scatterAmt ) {
+vec3 lqOptics( out vec3 scatterCol, out float scatterAmt, out float lens ) {
   vec3 p = vObj;
   vec3 d = normalize( vRay );
-  float tExit = lqExit( p, d );
+  float tFull = lqExit( p, d );
+  float tOpaque = lqOpaqueAt( p );
+  lens = lqLens( tFull, tOpaque );
+  float tExit = min( tFull, tOpaque );
   float swirl = 0.5 + 0.5 * sin( p.x * 1.7 + sin( p.y * 2.1 + uTime * 1.3 ) * 1.6 + p.z * 1.3 - uTime * 0.7 );
   float depthN = ( uFill - p.y ) / max( uFill - uYb, 0.5 );
   float m = uMix >= 0.999 ? 1.0 : clamp( ( uMix * 1.45 - depthN * 0.6 - 0.2 + ( swirl - 0.5 ) * 0.55 ) * 3.0, 0.0, 1.0 );
@@ -171,18 +196,18 @@ vec3 lqOptics( out vec3 scatterCol, out float scatterAmt ) {
     float s = uScat[ i ].w;
     float before = exp( -sod );
     float added = before * ( 1.0 - exp( -s * len ) );
-    // scattered light is itself tinted by the dissolved absorber over ~0.6 cm of the layer's own path
-    scatterCol += uScat[ i ].rgb * exp( -lqLayerOd( i, min( len, 0.6 ), m ) ) * added;
+    // scattered light is itself tinted by the dissolved absorber over ~0.6 cm of the layer's own path, in a dense slurry over
+    // the couple of scattering lengths it gets in
+    scatterCol += uScat[ i ].rgb * exp( -lqLayerOd( i, min( len, min( 0.6, 2.0 / max( s, 1e-3 ) ) ), m ) ) * added;
     scatterAmt += added;
     od += lod;
     sod += s * len;
     lo = hi;
   }
-  // Even "clear" water is not invisible: a faint cool absorption over the chord (plus ~1 cm of "free" path so thin films
-  // still read) gives the liquid body a readable tint at bench distance. It fades out as the layer's own absorption takes
-  // over, so a coloured solution keeps the hue the engine's spectra give it (the old fixed tint shifted every colour).
+  // a faint cool absorption over the chord; it fades out as the layer's own absorption takes over, so a coloured solution
+  // keeps the hue the engine's spectra give it
   float lqOwn = max( od.r, max( od.g, od.b ) );
-  od += vec3( 0.045, 0.028, 0.02 ) * ( 1.0 + min( tExit, 6.0 ) ) * exp( -1.5 * lqOwn );
+  od += vec3( 0.012, 0.005, 0.003 ) * min( tExit, 6.0 ) * exp( -1.5 * lqOwn );
   return od;
 }
 `;
@@ -266,6 +291,9 @@ export interface LiquidUniforms {
   uScat: U<THREE.Vector4[]>;
   uMix: U<number>;
   uEdge: U<number>;
+  /** Refractive index of the dominant layer. */
+  uIor: U<number>;
+  uObjToWorld: U<THREE.Matrix4>;
 }
 
 /** Backing store of the spectral LUT texture: rows 0..MAX_LAYERS-1 hold each layer's previous state, the next rows its current one. */
@@ -302,6 +330,9 @@ function makeUniforms(): LiquidUniforms {
     uEdge: { value: 0.45 },
     uScat: { value: Array.from({ length: MAX_LAYERS }, () => new THREE.Vector4(1, 1, 1, 0)) },
     uMix: { value: 1 },
+    uIor: { value: 1.333 },
+    uObjToWorld: { value: new THREE.Matrix4() },
+    ...FRAME,
   };
 }
 
@@ -325,16 +356,16 @@ function makeAbsorbMaterial(u: LiquidUniforms): THREE.ShaderMaterial {
       ${GLSL_FRAGMENT_OPTICS}
       void main() {
         if ( vTop < 0.5 && vObj.y > lqSurfY( vObj.xz ) ) discard;
-        vec3 sc; float sa;
-        vec3 od = lqOptics( sc, sa );
-        vec3 T = exp( -od );
+        vec3 sc; float sa; float lens;
+        vec3 od = lqOptics( sc, sa, lens );
+        vec3 T = exp( -od ) * ( 1.0 - lens ) * ( 1.0 - sa );
         if ( vTop < 0.5 ) {
-          // refraction hint: a liquid column bends light away at its silhouette, so edges read darker
+          // without the refracted picture: a liquid column bends light away at its silhouette, so edges read darker
           vec3 nrm = normalize( vec3( vObj.x, 0.0, vObj.z ) + vec3( 1e-4 ) );
           float edge = 1.0 - abs( dot( nrm, normalize( vRay ) ) );
-          T *= mix( 1.0, uEdge, pow( edge, 2.2 ) );
+          T *= mix( 1.0, uEdge, pow( edge, 2.2 ) * ( 1.0 - 0.7 * uHasGrab ) );
         }
-        gl_FragColor = vec4( pow( T, vec3( 1.0 / 2.2 ) ), 1.0 );
+        gl_FragColor = vec4( T, 1.0 ); // multiplies a linear buffer
       }`,
     transparent: true,
     depthWrite: false,
@@ -356,8 +387,6 @@ function makeSurfaceMaterial(u: LiquidUniforms): THREE.MeshPhysicalMaterial {
     roughness: 0.035,
     metalness: 0,
     ior: 1.333,
-    specularIntensity: 0.65,
-    envMapIntensity: 0.55,
     transparent: true,
     depthWrite: false,
     side: THREE.FrontSide,
@@ -389,21 +418,22 @@ function makeSurfaceMaterial(u: LiquidUniforms): THREE.MeshPhysicalMaterial {
         vRay = lqP - ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz;`
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${GLSL_COMMON}\n${GLSL_FRAGMENT_OPTICS}`)
+      .replace('#include <common>', `#include <common>\nuniform float uIor;\n${GLSL_COMMON}\n${GLSL_FRAGMENT_OPTICS}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         float lqSY = lqSurfY( vObj.xz );
         if ( vTop < 0.5 && vObj.y > lqSY ) discard;
-        vec3 lqSc; float lqSa;
-        vec3 lqOd = lqOptics( lqSc, lqSa );
+        vec3 lqSc; float lqSa; float lqLensW;
+        vec3 lqOd = lqOptics( lqSc, lqSa, lqLensW );
         diffuseColor.rgb = lqSa > 1e-4 ? lqSc / lqSa : vec3( 1.0 );`
       )
       .replace(
         '#include <opaque_fragment>',
         `{
           vec3 lqSpec = max( outgoingLight - totalDiffuse, vec3( 0.0 ) );
-          float specScale = vTop > 0.5 ? 1.0 : 0.35;
+          // the wall of the liquid lies against glass (n 1.47): hardly any reflection; its free surface against air
+          float specScale = vTop > 0.5 ? 1.0 : 0.12;
           float iface = 0.0;
           if ( vTop < 0.5 ) {
             for ( int i = 0; i < ${MAX_LAYERS - 1}; i++ ) {
@@ -411,23 +441,46 @@ function makeSurfaceMaterial(u: LiquidUniforms): THREE.MeshPhysicalMaterial {
               iface = max( iface, 1.0 - smoothstep( 0.0, 0.08, abs( vObj.y - uLayerTop[ i ] ) ) );
             }
           }
-          // bright meniscus line just under the free surface + a faint sheen on the surface disc itself
-          float lqLine = vTop < 0.5 ? 1.0 - smoothstep( 0.0, 0.16, lqSY - vObj.y ) : 0.0;
-          // free surface: faint sheen + a bright meniscus ring where it meets the wall (outlines the level from any angle)
-          float lqRing = vTop > 0.5 ? smoothstep( 0.86, 0.995, length( vObj.xz ) / max( uR, 1e-3 ) ) : 0.0;
-          vec3 lqBase = vTop > 0.5 ? vec3( 0.03, 0.034, 0.038 ) + vec3( 0.07, 0.075, 0.08 ) * lqRing : vec3( 0.0 );
-          // Seen steeply from above the liquid is only a filter over whatever lies below it, and the worktop under the glass is
-          // black, so the near half of the column would vanish. Volume scattering of the room light (light enters, scatters
-          // part-way down, leaves through the remaining column, hence sqrt(T)) keeps the whole body readable from any angle.
-          vec3 lqDirV = normalize( vRay );
-          float lqSteep = smoothstep( 0.45, 0.9, -lqDirV.y );
-          float lqPath = lqExit( vObj, lqDirV );
-          vec3 lqInscatter = sqrt( exp( -lqOd ) ) * vec3( 0.12 ) * ( 1.0 - exp( -0.35 * lqPath ) ) * lqSteep;
-          gl_FragColor = vec4( totalDiffuse * lqSa * 1.1 + lqSpec * specScale + vec3( 0.16 ) * iface + vec3( 0.34, 0.36, 0.38 ) * lqLine + lqBase + lqInscatter, 1.0 );
+          // bright meniscus line just under the free surface, where the curved film gathers the light of the room
+          float lqLine = vTop < 0.5 ? 1.0 - smoothstep( 0.0, 0.14, lqSY - vObj.y ) : 0.0;
+          float lqRing = vTop > 0.5 ? smoothstep( 0.9, 0.995, length( vObj.xz ) / max( uR, 1e-3 ) ) : 0.0;
+          vec3 lqD = normalize( vRay );
+          // seen steeply from above over a black worktop: a little of the room's light scattered back by the column itself
+          float lqSteep = smoothstep( 0.45, 0.9, -lqD.y );
+          vec3 lqInscatter = sqrt( exp( -lqOd ) ) * vec3( 0.05 ) * ( 1.0 - exp( -0.35 * lqExit( vObj, lqD ) ) ) * lqSteep;
+          // the refracted picture
+          vec3 lqSeen = vec3( 0.0 );
+          if ( lqLensW > 0.0 ) {
+            vec3 n0 = normalize( inverseTransformDirection( normal, viewMatrix ) * mat3( uObjToWorld ) );
+            if ( dot( n0, lqD ) > 0.0 ) n0 = -n0;
+            vec3 d1 = refract( lqD, n0, 1.0 / uIor );
+            float t1 = lqExit( vObj, d1 );
+            vec3 q = vObj + d1 * t1;
+            vec3 n1 = q.y < uYb + 0.03 ? vec3( 0.0, -1.0, 0.0 ) : q.y > uFill - 0.03 ? vec3( 0.0, 1.0, 0.0 ) : normalize( vec3( q.x, -uConeB * uR, q.z ) );
+            vec3 d2 = refract( d1, -n1, uIor );
+            if ( dot( d2, d2 ) < 0.5 ) {
+              // total reflection: one bounce, then out on the other side
+              vec3 dr = reflect( d1, n1 );
+              float t2 = lqExit( q - n1 * 0.03, dr );
+              q += dr * t2;
+              vec3 n2 = q.y < uYb + 0.03 ? vec3( 0.0, -1.0, 0.0 ) : q.y > uFill - 0.03 ? vec3( 0.0, 1.0, 0.0 ) : normalize( vec3( q.x, 0.0, q.z ) );
+              d2 = refract( dr, -n2, uIor );
+              if ( dot( d2, d2 ) < 0.5 ) d2 = dr;
+            }
+            vec3 qw = ( uObjToWorld * vec4( q, 1.0 ) ).xyz;
+            vec3 dw = normalize( mat3( uObjToWorld ) * d2 );
+            vec3 lqEnv = vec3( 0.0 );
+            #ifdef USE_ENVMAP
+              lqEnv = textureCubeUV( envMap, envMapRotation * labBoxDir( qw, dw ), 0.05 ).rgb * envMapIntensity;
+            #endif
+            lqSeen = labSceneThrough( qw, dw, 30.0, 1.3, lqEnv ) * exp( -lqOd ) * ( 1.0 - lqSa ) * lqLensW;
+          }
+          float lqBright = dot( lqSeen, vec3( 0.33 ) ) + 0.1;
+          gl_FragColor = vec4( totalDiffuse * lqSa + lqSpec * specScale + lqSeen + lqInscatter + vec3( lqBright ) * ( 0.3 * iface + 0.45 * lqLine + 0.25 * lqRing ), 1.0 );
         }`
       );
   };
-  m.customProgramCacheKey = () => 'liquid_surface_v4';
+  m.customProgramCacheKey = () => 'liquid_surface_v6';
   return m;
 }
 
@@ -545,7 +598,7 @@ export class LiquidBody {
   }
 
   /** Engine-driven update (20 Hz). */
-  public setLayers(layers: LiquidLayer[], totalMl: number, optics: OpticsTables | null) {
+  public setLayers(layers: LiquidLayer[], totalMl: number, optics: OpticsTables | null, solids: SolidVisual[] = []) {
     if (!(totalMl >= 0) || !isFinite(totalMl)) totalMl = 0; // NaN / negative volume must never reach the shader
     const n = Math.min(MAX_LAYERS, layers.length);
     const sumLayers = layers.reduce((s, l) => s + Math.max(0, l.volume_ml || 0), 0);
@@ -562,7 +615,9 @@ export class LiquidBody {
       buildOdLut(optics, L, t.od);
       if (this.odChange(prev, t.od)) bigChange = true;
       const sc = scatterSummary(optics, L);
-      t.scat.set(sc.rgb[0], sc.rgb[1], sc.rgb[2], sc.w);
+      const fl = solids.length ? flocScatter(solids, i, Math.max(1e-3, L.volume_ml || 0)) : null;
+      if (fl) t.scat.set(fl.rgb[0], fl.rgb[1], fl.rgb[2], Math.max(fl.w, sc.w)); // the grains are inside the flocs
+      else t.scat.set(sc.rgb[0], sc.rgb[1], sc.rgb[2], sc.w);
       t.n = L.refractive_index > 1 ? L.refractive_index : 1.333;
     }
     if (n === 0) {
@@ -670,6 +725,7 @@ export class LiquidBody {
     const nDom = this.targets[this.dominantLayer()].n;
     // the free surface is the top layer's: a hexane layer floating on water reflects like hexane, not like water
     this.surfaceMat.ior = Math.min(2.333, Math.max(1.0, this.targets[Math.max(0, count - 1)].n));
+    u.uIor.value = nDom;
     u.uEdge.value = 1 - Math.min(0.75, 0.55 * Math.min(1.8, Math.max(0.3, Math.abs(1.47 - nDom) / 0.137)));
     this.updateApparent();
   }
@@ -740,6 +796,7 @@ export class LiquidBody {
     const u = this.uniforms;
     const p = this.profile;
     u.uTime.value = time;
+    u.uObjToWorld.value.copy(worldMatrix);
 
     // volume (exponential approach so level changes flow)
     if (!isFinite(this.totalMl)) this.totalMl = 0;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ReagentCatalogEntry } from '../types/sim';
-import { clearGlass, createGlassMesh, makeGlassMaterial } from '../render/glass_material';
+import { clearLiquid, clearGlass, createGlassMesh, glassTint, wholeGlass } from '../render/glass_material';
 import { GROUND_EPS } from '../render/glass_profiles';
 
 /**
@@ -189,14 +189,8 @@ function proxyGeo(kind: BottleKind) {
 }
 
 const capMat = () => mat('cap', () => new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.42, metalness: 0 }));
-/** Amber bottle glass that you can still see the contents through (the shared amber pair is ~85% opaque front+back). */
-let bottleAmber: [THREE.MeshPhysicalMaterial, THREE.MeshPhysicalMaterial] | null = null;
-function bottleAmberGlass() {
-  return (bottleAmber ??= [
-    makeGlassMaterial(true, { tint: 0x7a3d12, baseAlpha: 0.2, fresnelAlpha: 0.3, edgeTint: 0x9a5a1a, roughness: 0.05, envMapIntensity: 0.5 }),
-    makeGlassMaterial(false, { tint: 0x7a3d12, baseAlpha: 0.2, fresnelAlpha: 0.3, edgeTint: 0x9a5a1a, roughness: 0.05, envMapIntensity: 0.5 }),
-  ]);
-}
+/** Transmittance of one wall of an amber bottle; light enough that the contents can still be seen. */
+const AMBER: [number, number, number] = [0.8, 0.5, 0.17];
 const benchCapMat = () => mat('capb', () => new THREE.MeshStandardMaterial({ color: 0x1f6fc4, roughness: 0.4, metalness: 0 }));
 const whiteCapMat = () => mat('capw', () => new THREE.MeshStandardMaterial({ color: 0xe9e6dc, roughness: 0.5, metalness: 0 }));
 const hdpeMat = () =>
@@ -204,12 +198,10 @@ const hdpeMat = () =>
     new THREE.MeshPhysicalMaterial({ color: 0xf1efe8, roughness: 0.55, metalness: 0, sheen: 0.4, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffffff) })
   );
 const bulbMat = () => mat('bulb', () => new THREE.MeshStandardMaterial({ color: 0x7a1f12, roughness: 0.6, metalness: 0 }));
-const pipetteMat = () =>
-  mat('pipette', () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.04, transparent: true, opacity: 0.25, envMapIntensity: 0.5, depthWrite: false }));
 const proxyMat = () => mat('proxy', () => new THREE.MeshBasicMaterial({ visible: false }));
 
-function contentMat(hex: string, solid: boolean): THREE.Material {
-  const key = `c_${solid ? 's' : 'l'}_${hex}`;
+function contentMat(hex: string, solid: boolean, R: number): THREE.Material {
+  const key = `c_${solid ? 's' : 'l' + R}_${hex}`;
   if (matCache.size > 160) {
     // bound the cache: drop content materials (they are re-created on demand)
     for (const [k, m] of matCache) if (k.startsWith('c_')) { m.dispose(); matCache.delete(k); }
@@ -217,18 +209,7 @@ function contentMat(hex: string, solid: boolean): THREE.Material {
   return mat(key, () => {
     const c = new THREE.Color(hex);
     if (solid) return new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, metalness: 0 });
-    const lum = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
-    const clear = lum > 0.85;
-    return new THREE.MeshPhysicalMaterial({
-      // colourless liquids get a faint blue-green body so the fill level is readable through the glass
-      color: clear ? c.clone().multiply(new THREE.Color(0.8, 0.93, 1.0)) : c,
-      roughness: 0.05,
-      metalness: 0,
-      transparent: true,
-      opacity: clear ? 0.4 : 0.8,
-      depthWrite: false,
-      envMapIntensity: 1.2,
-    });
+    return clearLiquid(hex, R, true);
   });
 }
 
@@ -488,7 +469,7 @@ export function makePipette(): THREE.Group {
       const pts = [new THREE.Vector2(0.06, 0), new THREE.Vector2(0.12, 0.4), new THREE.Vector2(0.26, 2.4), new THREE.Vector2(0.28, 7.4), new THREE.Vector2(0.34, 7.6)];
       return new THREE.LatheGeometry(pts, 16);
     }),
-    pipetteMat()
+    wholeGlass()
   );
   tube.renderOrder = 950;
   const bulb = new THREE.Mesh(
@@ -554,6 +535,7 @@ export function createBottleAssembly(b: BottleInput): BottleAssembly {
   const contentHex = b.colorHex && b.colorHex !== '' ? b.colorHex : defaultContentColor(solid);
 
   let far: THREE.Mesh | null = null;
+  let tint: THREE.Mesh | null = null;
   let near: THREE.Mesh;
   // Opaque white plastic would hide the powder completely, so solid jars are always glass.
   const opaquePlastic = colour === 'white' && kind !== 'jar';
@@ -562,9 +544,14 @@ export function createBottleAssembly(b: BottleInput): BottleAssembly {
     near.castShadow = true;
     near.receiveShadow = true;
   } else {
-    const gm = createGlassMesh(bodyGeo(kind), colour === 'amber' ? bottleAmberGlass() : clearGlass());
+    const gm = createGlassMesh(bodyGeo(kind), clearGlass());
     near = gm.near;
     far = gm.far;
+    if (colour === 'amber') {
+      tint = new THREE.Mesh(bodyGeo(kind), glassTint(AMBER));
+      tint.raycast = () => {};
+      near.add(tint);
+    }
   }
   near.raycast = () => {};
   if (far) far.raycast = () => {};
@@ -572,7 +559,7 @@ export function createBottleAssembly(b: BottleInput): BottleAssembly {
 
   let content: THREE.Mesh | null = null;
   if (!opaquePlastic) {
-    content = new THREE.Mesh(contentGeo(kind, solid), contentMat(contentHex, solid));
+    content = new THREE.Mesh(contentGeo(kind, solid), contentMat(contentHex, solid, s.R));
     content.raycast = () => {};
     group.add(content);
   }
@@ -635,12 +622,13 @@ export function createBottleAssembly(b: BottleInput): BottleAssembly {
     contentHex,
     setContentColor: (hex: string) => {
       asm.contentHex = hex;
-      if (content) content.material = contentMat(hex, solid);
+      if (content) content.material = contentMat(hex, solid, s.R);
     },
     setRenderOrderBase: (base: number) => {
       near.renderOrder = base + 5;
       if (far) far.renderOrder = base + 1;
       if (content) content.renderOrder = base + 2;
+      if (tint) tint.renderOrder = base + 4;
       label.renderOrder = base + 6;
     },
     setHover: (on: boolean) => {

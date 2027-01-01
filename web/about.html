@@ -4,21 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light" />
-    <title>About Reaction Chamber: Experiments, Instruments, Controls</title>
-    <meta name="description" content="What the Reaction Chamber virtual chemistry lab simulates, the experiments and instruments on its bench, the controls, and the limits of the model." />
+    <title>About Reaction Chamber: Unlimited Chemistry Experiments</title>
+    <meta name="description" content="How Reaction Chamber gives you unlimited chemistry experiments with limitless reagents and calculates every reaction on the spot: instruments, controls, limits." />
     <link rel="canonical" href="%SITE_URL%about.html" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Reaction Chamber" />
-    <meta property="og:title" content="About Reaction Chamber: Experiments, Instruments, Controls" />
-    <meta property="og:description" content="What the Reaction Chamber virtual chemistry lab simulates, the experiments and instruments on its bench, the controls, and the limits of the model." />
+    <meta property="og:title" content="About Reaction Chamber: Unlimited Chemistry Experiments" />
+    <meta property="og:description" content="How Reaction Chamber gives you unlimited chemistry experiments with limitless reagents and calculates every reaction on the spot: instruments, controls, limits." />
     <meta property="og:url" content="%SITE_URL%about.html" />
     <meta property="og:image" content="%SITE_URL%og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="The 3D bench: a beaker on a hot plate with a pH probe and a thermometer, and reagent bottles on the shelf" />
+    <meta property="og:image:alt" content="A laboratory bench: a deep blue copper ammonia solution on a hot plate, iron nitrate in a cylinder, a flask of pink indicator, and reagent bottles on the shelf" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,11 +35,18 @@
     </header>
     <main>
       <h1>About Reaction Chamber</h1>
-      <p>Reaction Chamber is a virtual chemistry lab that runs in the browser. You work by hand on a 3D bench, and a chemistry engine computes the result from thermodynamic and kinetic data instead of playing back scripted outcomes. It is free and needs no account.</p>
+      <p>Reaction Chamber is a virtual chemistry lab for unlimited experimentation with limitless reagents. You work by hand on a photorealistic 3D bench in the browser, and the chemistry engine calculates each reaction on the spot from thermodynamic and kinetic data instead of playing back scripted outcomes. It is free and needs no account.</p>
       <p><a class="open" href="./">Open the bench</a></p>
-      <img src="/og.jpg" width="1200" height="630" alt="The 3D bench: a beaker on a hot plate with a pH probe and a thermometer, reagent bottles on the shelf, and panels for reagents and vessel readings" />
+      <img src="/og.jpg" width="1200" height="630" alt="A laboratory bench: a deep blue copper ammonia solution on a hot plate, iron nitrate in a cylinder, a flask of pink indicator, and reagent bottles on the shelf" />
 
-      <h2>What is simulated</h2>
+      <h2>Unlimited experiments</h2>
+      <p>There is no list of permitted experiments. Mix any reagents in any amount and order, heat, cool, seal or stir them, change your mind half way and start again. Reagent bottles never run empty, glassware is never used up, and nothing is locked behind a lesson.</p>
+
+      <h2>Limitless reagents</h2>
+      <p>The shelf starts with common laboratory reagents. Everything else is a search away: look up a name, formula or CAS number and import the compound from PubChem, the NIST Chemistry WebBook or CAS Common Chemistry. An imported compound gets its phase, acidity, solubility and reactions from its structure and measured data, through the same engine as the built-in ones.</p>
+
+      <h2>Reactions calculated on the spot</h2>
+      <p>The engine runs on your own device. At every time step it solves the equilibria and integrates the reaction rates of the mixture that is actually in the vessel, at its own temperature and pressure. That covers:</p>
       <ul>
         <li><strong>Equilibria.</strong> Acids and bases, precipitation from solubility products, complex formation and activity effects.</li>
         <li><strong>Rates.</strong> Reactions, dissolution, crystal growth and settling take time, and depend on temperature and stirring.</li>
@@ -69,9 +76,6 @@
         <li><strong>Molecules view:</strong> a ball-and-stick view of the species in a vessel and the reactions between them.</li>
       </ul>
 
-      <h2>Reagents</h2>
-      <p>The shelf starts with common laboratory reagents. Search by name, formula or CAS number to import other compounds from PubChem, the NIST Chemistry WebBook and CAS Common Chemistry.</p>
-
       <h2>Controls</h2>
       <table>
         <thead>
@@ -91,7 +95,7 @@
       </table>
 
       <h2>Limits</h2>
-      <p>Results are model predictions. Where no measured value is available the engine uses an estimate, so rates, spectra and colours of less common compounds can be wrong. Do not use the simulator to plan real experiments or to judge whether a mixture is safe.</p>
+      <p>Results are model predictions. Where no measured value is available the engine uses an estimate, so rates, spectra and colours of less common compounds can be wrong. Some imported compounds only melt, boil or dissolve, because no reaction of theirs is known to the engine. Do not use the simulator to plan real experiments or to judge whether a mixture is safe.</p>
       <p>The bench needs a browser with JavaScript, WebAssembly and WebGL 2.</p>
     </main>
   </body>

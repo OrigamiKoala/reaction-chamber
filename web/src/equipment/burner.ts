@@ -307,8 +307,8 @@ export class Burner {
     this.flame.tick(dt, this.time);
   }
 
-  public brightness(): number {
-    return this.flame.brightness(this.time) * 0.5;
+  public brightness(colour?: THREE.Color): number {
+    return this.flame.brightness(this.time, colour) * 0.5;
   }
 
   public getControls(): VesselControls {

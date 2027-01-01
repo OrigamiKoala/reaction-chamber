@@ -170,132 +170,6 @@ export function dropletsTexture(): THREE.Texture {
   });
 }
 
-/** Charcoal epoxy-resin worktop: albedo with fine speckle + roughness variation. */
-export function countertopTextures(): { map: THREE.Texture; roughnessMap: THREE.Texture } {
-  const map = cached('counter_map', () => {
-    const S = 1024;
-    const [c, g] = canvas(S, S);
-    const rnd = mulberry32(11);
-    g.fillStyle = '#25282b';
-    g.fillRect(0, 0, S, S);
-    // large soft mottling
-    for (let i = 0; i < 160; i++) {
-      const x = rnd() * S;
-      const y = rnd() * S;
-      const r = 40 + rnd() * 140;
-      const grd = g.createRadialGradient(x, y, 0, x, y, r);
-      const l = rnd() < 0.5 ? '255,255,255' : '0,0,0';
-      grd.addColorStop(0, `rgba(${l},0.035)`);
-      grd.addColorStop(1, `rgba(${l},0)`);
-      g.fillStyle = grd;
-      g.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-    // speckle
-    for (let i = 0; i < 26000; i++) {
-      const v = rnd();
-      g.fillStyle = v < 0.5 ? `rgba(120,124,128,${0.15 + rnd() * 0.3})` : `rgba(10,10,12,${0.2 + rnd() * 0.3})`;
-      const s = rnd() < 0.97 ? 1 : 2;
-      g.fillRect(rnd() * S, rnd() * S, s, s);
-    }
-    return tex(c, true, true);
-  });
-  const roughnessMap = cached('counter_rough', () => {
-    const S = 512;
-    const [c, g] = canvas(S, S);
-    const rnd = mulberry32(13);
-    g.fillStyle = 'rgb(105,105,105)';
-    g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 220; i++) {
-      const x = rnd() * S;
-      const y = rnd() * S;
-      const r = 20 + rnd() * 90;
-      const grd = g.createRadialGradient(x, y, 0, x, y, r);
-      const v = rnd() < 0.5 ? 150 : 70;
-      grd.addColorStop(0, `rgba(${v},${v},${v},0.35)`);
-      grd.addColorStop(1, `rgba(${v},${v},${v},0)`);
-      g.fillStyle = grd;
-      g.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-    // fine wipe marks
-    g.strokeStyle = 'rgba(160,160,160,0.08)';
-    for (let i = 0; i < 60; i++) {
-      g.lineWidth = 4 + rnd() * 10;
-      g.beginPath();
-      const x = rnd() * S;
-      const y = rnd() * S;
-      g.arc(x, y, 30 + rnd() * 120, rnd() * 6, rnd() * 6 + 1.5);
-      g.stroke();
-    }
-    return tex(c, false, true);
-  });
-  return { map, roughnessMap };
-}
-
-/** White subway tile wall (albedo + roughness with grout). */
-export function tileTextures(): { map: THREE.Texture; roughnessMap: THREE.Texture; bumpMap: THREE.Texture } {
-  const build = (mode: 'map' | 'rough' | 'bump') => {
-    const S = 1024;
-    const [c, g] = canvas(S, S);
-    const rnd = mulberry32(21);
-    const tw = S / 4;
-    const th = S / 8;
-    const grout = 6;
-    g.fillStyle = mode === 'map' ? '#b9bcbc' : mode === 'rough' ? 'rgb(235,235,235)' : 'rgb(0,0,0)';
-    g.fillRect(0, 0, S, S);
-    for (let row = 0; row < 8; row++) {
-      const off = row % 2 === 0 ? 0 : tw / 2;
-      for (let col = -1; col < 5; col++) {
-        const x = col * tw + off + grout / 2;
-        const y = row * th + grout / 2;
-        const w = tw - grout;
-        const h = th - grout;
-        if (mode === 'map') {
-          const v = 238 + Math.floor(rnd() * 10);
-          const grd = g.createLinearGradient(x, y, x, y + h);
-          grd.addColorStop(0, `rgb(${v},${v},${v - 2})`);
-          grd.addColorStop(1, `rgb(${v - 8},${v - 8},${v - 9})`);
-          g.fillStyle = grd;
-        } else if (mode === 'rough') {
-          g.fillStyle = 'rgb(40,40,40)';
-        } else {
-          g.fillStyle = 'rgb(255,255,255)';
-        }
-        g.beginPath();
-        g.roundRect(x, y, w, h, 7);
-        g.fill();
-        if (mode === 'bump') {
-          // bevel edge
-          g.strokeStyle = 'rgba(0,0,0,0.25)';
-          g.lineWidth = 6;
-          g.stroke();
-        }
-      }
-    }
-    return tex(c, mode === 'map', true);
-  };
-  return {
-    map: cached('tile_map', () => build('map')),
-    roughnessMap: cached('tile_rough', () => build('rough')),
-    bumpMap: cached('tile_bump', () => build('bump')),
-  };
-}
-
-/** Painted wall with subtle roller texture. */
-export function paintTexture(hex = '#d9dcd6'): THREE.Texture {
-  return cached('paint' + hex, () => {
-    const S = 512;
-    const [c, g] = canvas(S, S);
-    const rnd = mulberry32(31);
-    g.fillStyle = hex;
-    g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 9000; i++) {
-      g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)';
-      g.fillRect(rnd() * S, rnd() * S, 2, 2);
-    }
-    return tex(c, true, true);
-  });
-}
-
 /** Oak-ish wood grain for shelves. */
 export function woodTexture(): THREE.Texture {
   return cached('wood', () => {
@@ -320,81 +194,6 @@ export function woodTexture(): THREE.Texture {
       g.stroke();
     }
     return tex(c, true, true);
-  });
-}
-
-/** Grey vinyl lab floor. */
-export function floorTexture(): THREE.Texture {
-  return cached('floor', () => {
-    const S = 512;
-    const [c, g] = canvas(S, S);
-    const rnd = mulberry32(3);
-    g.fillStyle = '#8d9293';
-    g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 12000; i++) {
-      const v = rnd();
-      g.fillStyle = v < 0.33 ? 'rgba(255,255,255,0.18)' : v < 0.66 ? 'rgba(40,44,48,0.18)' : 'rgba(120,130,140,0.25)';
-      g.fillRect(rnd() * S, rnd() * S, 2 + rnd() * 2, 2 + rnd() * 2);
-    }
-    g.strokeStyle = 'rgba(60,60,60,0.25)';
-    g.lineWidth = 2;
-    g.strokeRect(0, 0, S, S);
-    return tex(c, true, true);
-  });
-}
-
-/** Cabinet doors / drawers below the worktop. */
-export function cabinetTexture(): THREE.Texture {
-  return cached('cabinet', () => {
-    const W = 1024;
-    const H = 512;
-    const [c, g] = canvas(W, H);
-    g.fillStyle = '#d4d8d6';
-    g.fillRect(0, 0, W, H);
-    const cols = 4;
-    for (let i = 0; i < cols; i++) {
-      const x = (i * W) / cols;
-      g.strokeStyle = 'rgba(0,0,0,0.35)';
-      g.lineWidth = 4;
-      g.strokeRect(x + 6, 8, W / cols - 12, 110);
-      g.strokeRect(x + 6, 130, W / cols - 12, H - 140);
-      // handles
-      g.fillStyle = '#8a9096';
-      g.fillRect(x + W / cols / 2 - 40, 52, 80, 10);
-      g.fillRect(x + W / cols / 2 - 40, 160, 80, 10);
-    }
-    return tex(c, true);
-  });
-}
-
-/** Rectangular glow for window light / ceiling panels. */
-export function windowTexture(): THREE.Texture {
-  return cached('window', () => {
-    const W = 512;
-    const H = 512;
-    const [c, g] = canvas(W, H);
-    const grd = g.createLinearGradient(0, 0, 0, H);
-    grd.addColorStop(0, '#dfeefc');
-    grd.addColorStop(0.6, '#f4f8fb');
-    grd.addColorStop(1, '#e8eef0');
-    g.fillStyle = grd;
-    g.fillRect(0, 0, W, H);
-    // distant tree line / buildings, very soft
-    g.fillStyle = 'rgba(150,170,160,0.35)';
-    g.beginPath();
-    g.moveTo(0, H * 0.78);
-    for (let x = 0; x <= W; x += 16) g.lineTo(x, H * 0.78 - Math.abs(Math.sin(x * 0.03)) * 40 - Math.sin(x * 0.011) * 20);
-    g.lineTo(W, H);
-    g.lineTo(0, H);
-    g.fill();
-    // mullions
-    g.fillStyle = '#c9cdd0';
-    g.fillRect(W / 2 - 6, 0, 12, H);
-    g.fillRect(0, H / 2 - 6, W, 12);
-    g.lineWidth = 16;
-    g.strokeStyle = '#c9cdd0';
-    g.strokeRect(0, 0, W, H);
-    return tex(c, true);
   });
 }
 
@@ -495,8 +294,8 @@ export function foamTexture(): THREE.Texture {
 }
 
 // ------------------------------------------------------------------ graduation / label decals
-const INK = 'rgba(8,12,20,0.97)';
-const HALO = 'rgba(255,255,255,0.62)';
+const INK = 'rgba(250,250,246,0.97)'; // fired white enamel
+const HALO = 'rgba(8,16,22,0.34)'; // its dark edge against the glass keeps it readable on a pale background
 const FONT = '"Helvetica Neue", Arial, sans-serif';
 
 export interface GradMark {
@@ -541,7 +340,7 @@ export function graduationTexture(spec: GradTextureSpec): THREE.Texture {
     const x0 = W * 0.06;
     const len = [W * 0.2, W * 0.34, W * 0.52];
     const thick = [0.036, 0.05, 0.068].map((t) => Math.min(t, spec.minSpacingCm * 0.34));
-    const halo = Math.min(0.026, spec.minSpacingCm * 0.14);
+    const halo = Math.min(0.014, spec.minSpacingCm * 0.1);
     const fontPx = px(spec.fontCm);
     // halo pass first so ink is always on top
     for (const pass of [0, 1]) {
@@ -562,7 +361,7 @@ export function graduationTexture(spec: GradTextureSpec): THREE.Texture {
       if (!m.label) continue;
       const y = H - px(m.y);
       const x = x0 + len[2] + W * 0.04;
-      g.lineWidth = Math.max(2, fontPx * 0.2);
+      g.lineWidth = Math.max(2, fontPx * 0.11);
       g.strokeStyle = HALO;
       g.strokeText(m.label, x, y);
       g.fillStyle = INK;
@@ -573,7 +372,7 @@ export function graduationTexture(spec: GradTextureSpec): THREE.Texture {
     for (const t of spec.title) {
       const size = px(t.sizeCm);
       g.font = `700 ${size}px ${FONT}`;
-      g.lineWidth = Math.max(2, size * 0.2);
+      g.lineWidth = Math.max(2, size * 0.11);
       g.strokeStyle = HALO;
       g.strokeText(t.text, W * 0.5, H - px(t.y));
       g.fillStyle = INK;
@@ -606,10 +405,10 @@ export function labelTexture(key: string, lines: string[], widthCm: number, heig
       const sz = i === 0 ? size : size * 0.78;
       g.font = `700 ${sz}px ${FONT}`;
       const y = (H * (i + 0.7)) / (n + 0.4);
-      g.lineWidth = Math.max(2, sz * 0.2);
+      g.lineWidth = Math.max(2, sz * 0.11);
       g.strokeStyle = HALO;
       g.strokeText(l, W / 2, y);
-      g.fillStyle = i === n - 1 && n > 2 ? 'rgba(20,60,150,0.97)' : INK;
+      g.fillStyle = INK;
       g.fillText(l, W / 2, y);
     });
     const t = tex(c, true);

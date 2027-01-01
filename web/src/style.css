@@ -137,6 +137,7 @@ button:disabled {
 .panel,
 .topbar .brand,
 .topbar-right,
+.topbar-center,
 .timebar,
 .hint {
   background: var(--porcelain-glass);
@@ -521,6 +522,7 @@ kbd {
   display: flex;
   align-items: center;
   gap: 4px;
+  padding: 6px;
 }
 
 .btn-station {

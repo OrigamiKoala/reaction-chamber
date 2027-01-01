@@ -21,6 +21,8 @@ import { layerIndexAtHeight } from '../equipment/probe_math';
 import { HOTPLATE_TOP_Y } from '../equipment/hotplate';
 import { BURNER_TOP_Y } from '../equipment/burner';
 import { BottleAssembly, BottleInput, createBottleAssembly, entryToBottleInput, defaultContentColor, isLooseSolid } from '../equipment/bottle';
+import { RenderPipeline } from '../render/pipeline';
+import { addSurfaceDetail, useIsleReflections } from '../render/shading';
 import { buildLabRoom, LabRoom, BENCH, ANALYTICAL_BENCH } from './lab_room';
 import { ReagentShelf } from './shelf';
 import { Animator, AnimTask, PourSource, dropsTask, ease, moveTask, once, pourTask, solidTask } from './animations';
@@ -160,6 +162,9 @@ export class BenchScene {
 
   private container: HTMLElement;
   private room: LabRoom;
+  private pipeline: RenderPipeline;
+  /** Resolves when the room and its light are loaded (the loading screen waits for it). */
+  public ready: Promise<void>;
   private glasswareMap = new Map<string, VesselBundle>();
   private shelf: ReagentShelf;
   private animator = new Animator();
@@ -212,22 +217,18 @@ export class BenchScene {
     const h = Math.max(1, container.clientHeight);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(40, w / h, 4, 900);
+    this.camera = new THREE.PerspectiveCamera(40, w / h, 4, 2600);
     this.camera.position.set(0, 50, 102);
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(w, h);
+    // the frame is multisampled and tone mapped by the RenderPipeline, the canvas itself needs neither
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 0.92;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap; // the filter itself is replaced in render/shading.ts
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.touchAction = 'none';
     container.appendChild(this.renderer.domElement);
-    setParticleViewport(h * this.renderer.getPixelRatio(), this.camera.fov);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.target.set(0, 15, -8);
@@ -243,6 +244,12 @@ export class BenchScene {
     this.controls.update();
 
     this.room = buildLabRoom(this.scene, this.renderer);
+    this.pipeline = new RenderPipeline(this.renderer, (heightPx, shadowMap) => {
+      setParticleViewport(heightPx, this.camera.fov);
+      this.room.setShadowMapSize(shadowMap);
+      this.shadowDirty = true;
+    });
+    this.pipeline.setSize(w, h);
     this.shelf = new ReagentShelf(this.scene, this.room.shelfSlots);
     this.shelf.onChange = () => (this.shadowDirty = true);
 
@@ -295,6 +302,12 @@ export class BenchScene {
       nmr.cryoMagnet,
       massSpec.group
     );
+    for (const g of [phMeter.group, balance.group, pressureGauge.group, hotPlate.group, burner.group, electrochem.group, spectrophotometer.group, nmr.group, nmr.cryoMagnet, massSpec.group, ...this.workstations.map((w) => w.group)]) addSurfaceDetail(g);
+    this.ready = this.room.ready.then(() => {
+      const env = this.room.isleEnv;
+      if (env) for (const g of [spectrophotometer.group, nmr.group, nmr.cryoMagnet, massSpec.group, ...this.workstations.map((w) => w.group)]) useIsleReflections(g, env);
+      this.shadowDirty = true;
+    });
     this.instrumentProxies = [
       this.addInstrumentProxy('hotplate', hotPlate.group, null),
       this.addInstrumentProxy('balance', balance.group, null),
@@ -1259,6 +1272,8 @@ export class BenchScene {
       { x0: MASS_SPEC_POS.x - 46, x1: MASS_SPEC_POS.x + 40, z0: MASS_SPEC_POS.z - 26, z1: MASS_SPEC_POS.z + 30 },
       { x0: SPECTRO_MONITOR.pos.x - 17, x1: SPECTRO_MONITOR.pos.x + 17, z0: SPECTRO_MONITOR.pos.z - 6, z1: SPECTRO_MONITOR.pos.z + 6 },
       { x0: MS_MONITOR.pos.x - 17, x1: MS_MONITOR.pos.x + 17, z0: MS_MONITOR.pos.z - 6, z1: MS_MONITOR.pos.z + 6 },
+      // the microscope, part of the room (pipeline/visual/room.py)
+      { x0: -31, x1: -3, z0: A.zMin + 4, z1: A.zMin + 42 },
     ];
     const blocked = (cx: number, cz: number, cr: number): boolean => {
       if (cx - cr < A.xMin + 4 || cx + cr > A.xMax - 4 || cz - cr < A.zMin + 4 || cz + cr > A.zMax - 4) return true;
@@ -1639,9 +1654,7 @@ export class BenchScene {
     const h = Math.max(1, this.container.clientHeight);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(w, h);
-    setParticleViewport(h * this.renderer.getPixelRatio(), this.camera.fov);
+    this.pipeline.setSize(w, h);
   };
 
   // ---------------------------------------------------------------- loop
@@ -1660,7 +1673,8 @@ export class BenchScene {
   private animate = () => {
     this.rafId = requestAnimationFrame(this.animate);
     const now = performance.now();
-    const dt = Math.min(0.05, Math.max(0, (now - this.lastFrame) / 1000));
+    const rawDt = (now - this.lastFrame) / 1000;
+    const dt = Math.min(0.05, Math.max(0, rawDt));
     this.lastFrame = now;
     this.time += dt;
     const time = this.time;
@@ -1702,16 +1716,18 @@ export class BenchScene {
 
     let fire = 0;
     const fireTmp = new THREE.Vector3();
+    const fireCol = new THREE.Color();
     const firePos = this.room.fireLight.position;
     for (const b of this.glasswareMap.values()) {
       try {
         b.setGroundY(this.titration.groundFor(b.vesselState.id, b.group.position.x, b.group.position.z));
         b.tick(dt, time);
-        const f = b.effects.flameStrength(time);
+        const f = b.effects.flameStrength(time, fireCol);
         if (f > fire) {
           fire = f;
           fireTmp.set(0, b.profile.baseOffsetY + b.effects.flameLocalY(), 0).applyMatrix4(b.group.matrixWorld);
           firePos.copy(fireTmp);
+          this.room.fireLight.color.copy(fireCol);
         }
       } catch (e) {
         // one broken vessel must never stop the frame from rendering (everything would go blank)
@@ -1736,10 +1752,11 @@ export class BenchScene {
         console.warn('[bench] analytical instrument update failed', e);
       }
     }
-    const bf = burner.brightness();
+    const bf = burner.brightness(fireCol);
     if (bf > fire) {
       fire = bf;
       firePos.set(BURNER_POS.x, BURNER_TOP_Y + 4, BURNER_POS.z);
+      this.room.fireLight.color.copy(fireCol);
     }
     this.room.fireLight.intensity = fire * 1500;
 
@@ -1747,13 +1764,15 @@ export class BenchScene {
     this.updateHover();
     this.sortRenderOrder();
 
+    if (this.room.aimKey(this.controls.target)) this.shadowDirty = true;
     this.shadowTimer += dt;
     if (this.shadowDirty || animBusy || this.shadowTimer > 0.5) {
       this.renderer.shadowMap.needsUpdate = true;
       this.shadowDirty = false;
       this.shadowTimer = 0;
     }
-    this.renderer.render(this.scene, this.camera);
+    this.pipeline.measure(rawDt);
+    this.pipeline.render(this.scene, this.camera, time);
   };
 
   /** Stop rendering and release GPU resources (not required by the contract; useful for HMR). */
@@ -1770,6 +1789,7 @@ export class BenchScene {
     this.controls.dispose();
     for (const id of Array.from(this.glasswareMap.keys())) this.removeVessel(id);
     this.room.dispose();
+    this.pipeline.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

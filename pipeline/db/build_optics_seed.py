@@ -106,6 +106,11 @@ species["Cu(s)"] = {"colour": {"rgb_linear": [0.479, 0.171, 0.033], "subject": "
 species["Au(s)"] = {"colour": {"rgb_linear": [0.658, 0.429, 0.038], "subject": "solid", "confidence": 0.9, "phrase": "yellow metal"},
                     "tier": "estimated", "source": COLOUR_SRC}
 
+# iron(III) oxides: the d-d bands of Fe(III) below the gap make the edge gradual, so a sharp edge at 2.1 eV would be a signal red
+RUST_SRC = "Munsell colour of the mineral (ferrihydrite 5YR 4/6, hematite 2.5YR 3/6) as sRGB, recalled from Schwertmann & Cornell, Iron Oxides in the Laboratory (2000)"
+for sid, rgb, phrase in (("Fe(OH)3(s)", [0.274, 0.098, 0.031], "rust-brown gel"), ("Fe2O3(s)", [0.175, 0.040, 0.023], "red-brown powder")):
+    species[sid].update({"colour": {"rgb_linear": rgb, "subject": "solid", "confidence": 0.7, "phrase": phrase}, "source": RUST_SRC})
+
 # ------------------------------------------------------------------------------------------------ molar refraction (R_D, cm3/mol)
 MR_SRC = "Vogel/Eisenlohr molar refractions and Shannon & Fischer (2006) ionic polarisabilities (R = 2.52 alpha / A^3), recalled"
 molar_refraction = {

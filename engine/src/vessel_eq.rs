@@ -364,8 +364,7 @@ impl Vessel {
             .filter(|(_, m)| {
                 !m.dissolved_products.is_empty()
                     && !self.blocked_minerals.contains(&m.solid_species)
-                    && (self.solid_mol.get(&m.solid_species).copied().unwrap_or(0.0) > eps_mol
-                        || m.dissolved_products.keys().all(|i| self.species_mol.get(i).copied().unwrap_or(0.0) > present_mol))
+                    && (self.solid_mol.get(&m.solid_species).copied().unwrap_or(0.0) > eps_mol || self.may_precipitate(m, solv_kg, present_mol))
             })
             .map(|(i, _)| i)
             .collect();
@@ -392,6 +391,41 @@ impl Vessel {
         let dh_j = min.delta_h_kj * 1000.0;
         let log_ksp_t = min.log_ksp_at(t_k);
         (log_ksp_t * LN10, dh_j)
+    }
+
+    /// Whether a mineral that has no solid yet matters to the solver: all its ions are there in an amount above `present_mol`, or
+    /// an ion is scarcer than that only because complexes hold it while the ion product is near or above Ksp. Silver in iodide is
+    /// 1e-12 M free and supersaturated all the same; the complexes feed the solid. (H+ and OH- do not count as held: they are at
+    /// that level in any acid or base, and a trace of a basic salt is not what such a solution shows. Concentrations without
+    /// activity coefficients: the margin of two decades covers them.)
+    fn may_precipitate(&self, min: &GeneralMineral, solv_kg: f64, present_mol: f64) -> bool {
+        let mut scarce: Vec<&String> = Vec::new();
+        let mut ln_iap = 0.0;
+        for (ion, &c) in &min.dissolved_products {
+            let n = self.species_mol.get(ion).copied().unwrap_or(0.0);
+            if n <= 0.0 {
+                return false;
+            }
+            if n <= present_mol {
+                scarce.push(ion);
+            }
+            ln_iap += c * (n / solv_kg).ln();
+        }
+        scarce.is_empty()
+            || (ln_iap > Self::mineral_ln_ksp(min, self.temperature_k).0 - 2.0 * LN10
+                && scarce.iter().all(|ion| self.held_in_solution(ion, present_mol)))
+    }
+
+    /// Whether the solution holds more than `amount_mol` of an ion in any dissolved form, judged by the ion's own elements (H and O
+    /// are the solvent's).
+    fn held_in_solution(&self, ion: &str, amount_mol: f64) -> bool {
+        let Some(mut els) = crate::ions::species_elements(ion) else { return false };
+        els.retain(|el, _| el != "H" && el != "O");
+        !els.is_empty()
+            && els.iter().all(|(el, per_ion)| {
+                let total: f64 = self.species_mol.iter().filter(|(_, n)| **n > 0.0).filter_map(|(sp, n)| crate::ions::species_elements(sp)?.get(el).map(|c| c * n)).sum();
+                total / per_ion > amount_mol
+            })
     }
 
     /// Saturates every solid with its ions (exact IAP = Ksp). Returns heat (J).
@@ -919,8 +953,7 @@ impl Vessel {
                 f64::NEG_INFINITY
             };
             let solid0 = self.solid_mol.get(&m.solid_species).copied().unwrap_or(0.0).max(0.0);
-            let all_present = m.dissolved_products.keys().all(|i| amount(self, i) > present_mol);
-            if solid0 <= eps_mol && !all_present {
+            if solid0 <= eps_mol && !self.may_precipitate(m, solv_kg, present_mol) {
                 continue;
             }
             if !m.dissolved_products.keys().all(|i| amount(self, i) > TINY) {

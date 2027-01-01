@@ -815,8 +815,12 @@ async function initApp() {
   };
   minerals.start();
 
+  setLoading('Lighting the room');
+  await bench.ready;
   loading.classList.add('is-done');
   window.setTimeout(() => loading.remove(), 400);
+  // handles for scripted screenshots and the console (dev server only, stripped from the build)
+  if (import.meta.env.DEV) Object.assign(window, { __rc: { bench, lab, sim, lib } });
 }
 
 window.addEventListener('DOMContentLoaded', () => {
